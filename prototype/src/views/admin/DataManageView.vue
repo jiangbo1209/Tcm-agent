@@ -1,22 +1,49 @@
 <template>
   <div class="admin-page">
     <div class="mgmt-body">
-      <LiteratureLibrary v-if="activeKind === 'literature'" embedded :initial-record-id="recordId" />
-      <CaseLibrary v-else embedded :initial-record-id="recordId" />
+      <LiteratureLibrary
+        v-if="activeKind === 'literature'"
+        embedded
+        :initial-record-id="recordId"
+        @cancel="handleEditorCancel"
+        @saved="handleEditorSaved"
+      />
+      <CaseLibrary
+        v-else
+        embedded
+        :initial-record-id="recordId"
+        @cancel="handleEditorCancel"
+        @saved="handleEditorSaved"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import LiteratureLibrary from "./LiteratureLibrary.vue";
 import CaseLibrary from "./CaseLibrary.vue";
 
 const route = useRoute();
+const router = useRouter();
 
 const activeKind = computed(() => (route.query.kind === "case" ? "case" : "literature"));
 const recordId = computed(() => String(route.query.record || ""));
+
+function isFromSources() {
+  return String(route.query.from || "") === "sources";
+}
+
+function handleEditorCancel() {
+  if (!isFromSources()) return;
+  router.push({ path: "/admin/sources/resources", query: { restore: "1" } });
+}
+
+function handleEditorSaved() {
+  if (!isFromSources()) return;
+  router.replace({ path: "/admin/data", query: { kind: activeKind.value } });
+}
 </script>
 
 <style scoped>

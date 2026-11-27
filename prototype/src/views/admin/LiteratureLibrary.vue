@@ -114,7 +114,7 @@
             <span class="editor-meta">更新于 {{ editingRecord.updated_at }}</span>
           </div>
           <div class="editor-actions">
-            <button class="btn-cancel" type="button" @click="closeEditor">取消</button>
+            <button class="btn-cancel" type="button" @click="cancelEditor">取消</button>
             <button class="btn-primary" type="button" @click="handleSave">保存</button>
           </div>
         </header>
@@ -248,6 +248,8 @@ const props = defineProps({
   embedded: { type: Boolean, default: false },
   initialRecordId: { type: String, default: "" },
 });
+
+const emit = defineEmits(["cancel", "saved"]);
 
 const fields = flattenGroups(LIT_GROUPS);
 
@@ -400,6 +402,12 @@ function stopResize() {
   window.removeEventListener("pointerup", stopResize);
 }
 
+function cancelEditor() {
+  editingRecord.value = null;
+  editValues.value = {};
+  emit("cancel");
+}
+
 function closeEditor() {
   editingRecord.value = null;
   editValues.value = {};
@@ -419,10 +427,11 @@ function handleSave() {
   }
   showToast("已保存");
   closeEditor();
+  emit("saved");
 }
 
 function handleKeydown(e) {
-  if (e.key === "Escape" && editingRecord.value) closeEditor();
+  if (e.key === "Escape" && editingRecord.value) cancelEditor();
 }
 
 onMounted(() => {

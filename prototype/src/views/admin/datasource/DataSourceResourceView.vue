@@ -222,11 +222,12 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { computed, nextTick, reactive, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { etlStore, ETL_STATE_MAP } from "../../../stores/etl";
 
 const router = useRouter();
+const route = useRoute();
 const MAX_QUEUE = 10;
 const PAGE_SIZES = [10, 20, 50, 100];
 const STATE_OPTIONS = [
@@ -278,6 +279,42 @@ watch([stateFilter, kindFilter, searchQuery, pageSize], () => {
   batchAction.value = "";
 });
 watch(pageCount, (n) => { if (page.value > n) page.value = n; });
+
+const RETURN_KEY = "tcm-dor-source-return-v1";
+
+function restoreSourceState() {
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) || "null");
+  } catch {
+    saved = null;
+  }
+  const shouldRestore = String(route.query.restore || "") === "1";
+  if (shouldRestore && saved) {
+    stateFilter.value = String(saved.stateFilter || "");
+    kindFilter.value = String(saved.kindFilter || "");
+    searchQuery.value = String(saved.searchQuery || "");
+    const size = Number(saved.pageSize);
+    if (PAGE_SIZES.includes(size)) pageSize.value = size;
+    nextTick(() => {
+      const target = Number(saved.page);
+      page.value = Math.min(
+        Math.max(1, Number.isFinite(target) ? target : 1),
+        pageCount.value,
+      );
+    });
+  }
+  try {
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (shouldRestore) {
+    router.replace({ path: "/admin/sources/resources" });
+  }
+}
+
+restoreSourceState();
 
 const ELIGIBLE_STATES = ["pending", "extracting", "failed", "graphed"];
 const eligibleDocs = computed(() => docs.value.filter((d) => ELIGIBLE_STATES.includes(d.state)));
@@ -368,7 +405,24 @@ function applySettings() {
 
 function openDetail(doc) {
   const kind = doc.kind === "lit" ? "literature" : "case";
-  router.push(`/admin/data?kind=${kind}&record=${doc.id}`);
+  try {
+    sessionStorage.setItem(
+      RETURN_KEY,
+      JSON.stringify({
+        stateFilter: stateFilter.value,
+        kindFilter: kindFilter.value,
+        searchQuery: searchQuery.value,
+        page: page.value,
+        pageSize: pageSize.value,
+      }),
+    );
+  } catch {
+    /* ignore */
+  }
+  router.push({
+    path: "/admin/data",
+    query: { kind, record: doc.id, from: "sources" },
+  });
 }
 
 /* ── 上传 ── */
