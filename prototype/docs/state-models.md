@@ -373,7 +373,7 @@ flowchart LR
 对应规则：
 
 1. 上传队列完成后，文档以 `pending` 进入 ETL
-2. 抽取成功后文档进入 `review`，才可被建池 / 指派
+2. 抽取成功后文档进入 `review`，才可被建池 / 指派；原型建池向导为便于演示，允许查看并勾选当前表类型下全部已上传文件
 3. 任务池指派后创建标注任务，任务为 `assigned`
 4. 标注员暂存 → `drafting`，提交 → `submitted`
 5. 复核通过 → `approved`，文档 `graphed`
@@ -442,7 +442,8 @@ location.reload();
 |---|---|---|
 | 管理员复核 → 标注任务 store | 页面级 mock | `approveEntry` / `rejectEntry` 接入 `annotationStore` |
 | `validated` 待入图 | 已定义未使用 | 增加「校验通过 / 入图」入口 |
-| 任务池余量归零 → `done` | 未自动流转 | 指派后判断 `remaining === 0` |
+| 任务池余量归零 → `done` | 已实现：指派后 `remaining === 0` 自动完成 |
+| 建池选择范围 | 当前表类型下全部已上传文件 | 正式接入可限制为 `review` 状态 |
 | 上传失败 → `failed` | 已定义未触发 | 增加失败模拟 / 重试 |
 | 用户角色修改 | 不支持 | 增加角色编辑与权限校验 |
 | 真实文件上传 / 抽取 | 无 | 接入后端与 LLM 服务 |

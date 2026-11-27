@@ -10,7 +10,7 @@
           <span class="meta-divider"></span>
           <span class="meta-item">今日操作 <strong>{{ LOGS.length }}</strong></span>
         </div>
-        <button class="btn-primary header-btn" type="button" @click="wizardOpen = true">建池向导</button>
+        <button class="btn-primary header-btn" type="button" @click="openWizard">建池向导</button>
       </div>
 
       <!-- 建池向导弹窗 -->
@@ -22,18 +22,18 @@
             <h2 class="panel-title">建池向导</h2>
           </div>
           <div class="wizard-head-right">
-            <span class="panel-hint">简版 · 按检索式圈定待标注范围</span>
+            <span class="panel-hint">勾选已上传文件建立任务池</span>
             <button class="modal-close" type="button" @click="wizardOpen = false">×</button>
           </div>
         </div>
 
         <div class="wizard-grid">
-          <label class="wizard-field">
+          <label class="wizard-field type-field">
             <span class="wizard-label">表类型</span>
             <select
               v-model="poolForm.tableType"
               class="filter-select"
-              @change="invalidatePreview"
+              @change="onPoolTypeChange"
             >
               <option v-for="type in TABLE_TYPES" :key="type.key" :value="type.key">
                 {{ type.label }}
@@ -47,47 +47,121 @@
               v-model="poolForm.query"
               class="filter-input"
               type="text"
-              placeholder="如：补肾填精 AND 卵巢储备功能减退"
-              @input="invalidatePreview"
+              placeholder="搜索文件名 / 编号 / 字段..."
             />
           </label>
 
           <label class="wizard-field expected-field">
-            <span class="wizard-label">预计条数</span>
+            <span class="wizard-label">选择数量</span>
             <input
               v-model.number="poolForm.expected"
               class="filter-input"
               type="number"
               min="1"
               max="500"
+              @blur="normalizeExpected"
             />
           </label>
 
+          <label class="wizard-field confidence-field">
+            <span class="wizard-label">置信度</span>
+            <select v-model="poolForm.confidence" class="filter-select">
+              <option v-for="option in CONFIDENCE_OPTIONS" :key="option.key" :value="option.key">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+
+          <label
+            v-if="poolForm.tableType === 'literature'"
+            class="wizard-field lit-type-field"
+          >
+            <span class="wizard-label">文献类型</span>
+            <select v-model="poolForm.literatureType" class="filter-select">
+              <option value="">全部</option>
+              <option v-for="type in literatureTypeOptions" :key="type" :value="type">
+                {{ type }}
+              </option>
+            </select>
+          </label>
+
           <div class="wizard-actions">
-            <button class="btn-sm teal" type="button" @click="previewPool">预览</button>
-            <button class="btn-primary" type="button" @click="confirmPool">确认建池</button>
+            <button
+              class="btn-primary"
+              type="button"
+              :disabled="selectedCount === 0"
+              @click="confirmPool"
+            >
+              确认建池（{{ selectedCount }} 条）
+            </button>
           </div>
         </div>
 
-        <div v-if="previewResult" class="preview-box">
-          <div class="preview-head">
-            <span class="preview-badge">预览结果</span>
-            <strong class="preview-count">{{ previewResult.count }} 条</strong>
-            <span class="preview-target">
-              {{ tableTypeLabel(previewResult.tableType) }} · 预计 {{ previewResult.expected }} 条
+        <p class="wizard-hint">
+          选择数量为本次建池上限，可少选；达到上限后其余文件将不可勾选。
+        </p>
+
+        <div class="pool-doc-box">
+          <div class="pool-doc-head">
+            <span>已上传文件</span>
+            <span>
+              筛选后 {{ filteredPoolDocs.length }} 条 · 已选 {{ selectedCount }} / 上限 {{ selectionLimit }}
             </span>
-            <span class="preview-query">「{{ previewResult.query }}」</span>
           </div>
-          <ul class="preview-list">
-            <li v-for="sample in previewSamples" :key="sample.id">
-              <span class="preview-id">{{ sample.id }}</span>
-              <span class="preview-title" :title="sample.title">{{ sample.title }}</span>
-            </li>
-          </ul>
-          <p class="preview-foot">仅展示前 3 条命中示例 · 建池后仍可调整派发范围</p>
-        </div>
-        <div v-else class="preview-empty">
-          输入检索词后点击「预览」，查看 mock 命中条数与样例记录
+          <div class="pool-doc-scroll">
+            <table class="pool-table pool-doc-table">
+              <thead>
+                <tr>
+                  <th class="doc-check">
+                    <input
+                      type="checkbox"
+                      class="row-check"
+                      :checked="allVisibleSelected"
+                      :disabled="filteredPoolDocs.length === 0 || (limitReached && !allVisibleSelected)"
+                      @change="toggleAllPoolDocs"
+                    />
+                  </th>
+                  <th>文档</th>
+                  <th class="doc-state">状态</th>
+                  <th class="doc-conf">置信度</th>
+                  <th class="doc-lit-type">文献类型</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="doc in filteredPoolDocs" :key="doc.id">
+                  <td class="doc-check">
+                    <input
+                      type="checkbox"
+                      class="row-check"
+                      :checked="poolSelected.has(doc.id)"
+                      :disabled="!poolSelected.has(doc.id) && limitReached"
+                      @change="togglePoolDoc(doc)"
+                    />
+                  </td>
+                  <td>
+                    <div class="pool-doc-cell">
+                      <span class="mono pool-doc-id">{{ doc.id }}</span>
+                      <span class="pool-doc-name" :title="doc.name">{{ doc.name }}</span>
+                    </div>
+                  </td>
+                  <td class="doc-state">
+                    <span class="badge" :class="etlStateClass(doc.state)">
+                      {{ etlStateLabel(doc.state) }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="conf" :class="confidenceClass(doc.confidence)">
+                      {{ confidenceLabel(doc.confidence) }}
+                    </span>
+                  </td>
+                  <td class="cell-lit-type">{{ literatureTypeOf(doc) }}</td>
+                </tr>
+                <tr v-if="filteredPoolDocs.length === 0">
+                  <td colspan="5" class="empty-row">当前筛选条件下暂无文件</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
         </div>
       </div>
@@ -509,8 +583,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { LIT_RECORDS, CASE_RECORDS } from "../../data/dorMock";
 import { annotationStore } from "../../stores/annotation";
+import { etlStore, ETL_STATE_MAP } from "../../stores/etl";
 import { resolveOriginal } from "../../data/originals";
 import QualityView from "./QualityView.vue";
 
@@ -602,12 +676,208 @@ const poolForm = reactive({
   tableType: "literature",
   query: "",
   expected: 40,
+  confidence: "",
+  literatureType: "",
 });
-const previewResult = ref(null);
 const wizardOpen = ref(false);
 const poolDetail = ref(null);
+const poolSelected = ref(new Set());
+const poolSeq = ref(19);
 
-/* ───────── 指派弹窗 ───────── */
+const CONFIDENCE_OPTIONS = [
+  { key: "", label: "全部" },
+  { key: "high", label: "≥ 85%" },
+  { key: "mid", label: "65% – 84%" },
+  { key: "low", label: "< 65%" },
+];
+
+const selectionLimit = computed(() => {
+  const value = Math.floor(Number(poolForm.expected));
+  return Number.isFinite(value) && value > 0 ? Math.min(value, 500) : 40;
+});
+const selectedCount = computed(() => poolSelected.value.size);
+const limitReached = computed(() => selectedCount.value >= selectionLimit.value);
+
+const poolKind = computed(() =>
+  poolForm.tableType === "case" ? "case" : "lit",
+);
+
+const literatureTypeOf = (doc) =>
+  doc.kind === "lit" ? doc.values?.lit_4 || "-" : "-";
+
+const poolDocs = computed(() =>
+  etlStore.docs.filter((doc) => doc.kind === poolKind.value),
+);
+
+const literatureTypeOptions = computed(() => {
+  const set = new Set();
+  for (const doc of poolDocs.value) set.add(literatureTypeOf(doc));
+  return [...set].sort((a, b) => {
+    if (a === "-") return 1;
+    if (b === "-") return -1;
+    return a.localeCompare(b, "zh-CN");
+  });
+});
+
+const filteredPoolDocs = computed(() => {
+  const query = poolForm.query.trim().toLowerCase();
+  return poolDocs.value.filter((doc) => {
+    if (query) {
+      const values = Object.values(doc.values || {})
+        .map((value) => (Array.isArray(value) ? value.join(" ") : String(value ?? "")))
+        .join(" ");
+      const haystack = `${doc.id} ${doc.name} ${values}`.toLowerCase();
+      if (!haystack.includes(query)) return false;
+    }
+    const confidence = Number(doc.confidence || 0);
+    if (poolForm.confidence === "high" && confidence < 0.85) return false;
+    if (poolForm.confidence === "mid" && (confidence < 0.65 || confidence >= 0.85)) {
+      return false;
+    }
+    if (poolForm.confidence === "low" && confidence >= 0.65) return false;
+    if (
+      poolForm.tableType === "literature" &&
+      poolForm.literatureType &&
+      literatureTypeOf(doc) !== poolForm.literatureType
+    ) {
+      return false;
+    }
+    return true;
+  });
+});
+
+const allVisibleSelected = computed(
+  () =>
+    filteredPoolDocs.value.length > 0 &&
+    filteredPoolDocs.value.every((doc) => poolSelected.value.has(doc.id)),
+);
+
+function etlStateLabel(state) {
+  return ETL_STATE_MAP[state]?.label || state || "—";
+}
+
+function etlStateClass(state) {
+  if (state === "review") return "badge-warn";
+  if (state === "graphed") return "badge-ok";
+  if (state === "failed") return "badge-danger";
+  if (state === "extracting") return "badge-teal";
+  return "badge-muted";
+}
+
+function confidenceLabel(value) {
+  return value ? `${Math.round(value * 100)}%` : "—";
+}
+
+function confidenceClass(value) {
+  if (value >= 0.85) return "conf-high";
+  if (value >= 0.65) return "conf-mid";
+  return "conf-low";
+}
+
+function togglePoolDoc(doc) {
+  const next = new Set(poolSelected.value);
+  if (next.has(doc.id)) {
+    next.delete(doc.id);
+  } else {
+    if (next.size >= selectionLimit.value) {
+      showToast(`最多选择 ${selectionLimit.value} 条`, "error");
+      return;
+    }
+    next.add(doc.id);
+  }
+  poolSelected.value = next;
+}
+
+function toggleAllPoolDocs() {
+  const next = new Set(poolSelected.value);
+  if (allVisibleSelected.value) {
+    for (const doc of filteredPoolDocs.value) next.delete(doc.id);
+  } else {
+    for (const doc of filteredPoolDocs.value) {
+      if (next.size >= selectionLimit.value) break;
+      next.add(doc.id);
+    }
+    if (filteredPoolDocs.value.some((doc) => !next.has(doc.id))) {
+      showToast(`最多选择 ${selectionLimit.value} 条`, "error");
+    }
+  }
+  poolSelected.value = next;
+}
+
+function onPoolTypeChange() {
+  poolForm.literatureType = "";
+  poolSelected.value = new Set();
+}
+
+function normalizeExpected() {
+  const value = Math.floor(Number(poolForm.expected));
+  poolForm.expected =
+    Number.isFinite(value) && value > 0 ? Math.min(value, 500) : 40;
+}
+
+function resetPoolForm() {
+  poolForm.query = "";
+  poolForm.confidence = "";
+  poolForm.literatureType = "";
+  poolForm.expected = 40;
+  poolSelected.value = new Set();
+}
+
+function openWizard() {
+  resetPoolForm();
+  wizardOpen.value = true;
+}
+
+function tableTypeLabel(key) {
+  return TABLE_TYPES.find((type) => type.key === key)?.label || key;
+}
+
+function poolStatusMeta(status) {
+  return POOL_STATUS[status] || { label: status || "—", cls: "badge-muted" };
+}
+
+function poolPct(pool) {
+  if (!pool.total) return 0;
+  return Math.round(((pool.total - pool.remaining) / pool.total) * 100);
+}
+
+watch(selectionLimit, (limit) => {
+  if (poolSelected.value.size <= limit) return;
+  poolSelected.value = new Set([...poolSelected.value].slice(0, limit));
+});
+
+watch(
+  [() => poolForm.query, () => poolForm.confidence, () => poolForm.literatureType],
+  () => {
+    poolSelected.value = new Set();
+  },
+);
+
+function confirmPool() {
+  const docs = [...poolSelected.value]
+    .map((id) => etlStore.get(id))
+    .filter(Boolean);
+  if (!docs.length) {
+    showToast("请至少勾选一条文件", "error");
+    return;
+  }
+  const id = `POOL-2025-${String(poolSeq.value).padStart(3, "0")}`;
+  poolSeq.value += 1;
+  POOLS.value.unshift({
+    id,
+    tableType: poolForm.tableType,
+    status: "pending",
+    remaining: docs.length,
+    total: docs.length,
+    deadline: "2025-03-28",
+    claims: [],
+    docIds: docs.map((doc) => doc.id),
+  });
+  showToast(`任务池 ${id} 已创建，共 ${docs.length} 条，等待指派（mock）`);
+  resetPoolForm();
+  wizardOpen.value = false;
+}
+
 const ANNOTATORS = ["周静", "李明", "王芳", "陈晨"];
 const assignTarget = ref(null);
 const assignAnnotator = ref("周静");
@@ -615,8 +885,14 @@ const assignSelected = ref(new Set());
 
 const assignCandidates = computed(() => {
   if (!assignTarget.value) return [];
-  const kind = assignTarget.value.tableType === "case" ? "case" : "lit";
-  return annotationStore.availableDocs().filter((d) => d.kind === kind);
+  const pool = assignTarget.value;
+  const kind = pool.tableType === "case" ? "case" : "lit";
+  if (Array.isArray(pool.docIds)) {
+    return pool.docIds
+      .map((id) => etlStore.get(id))
+      .filter((doc) => doc && doc.kind === kind);
+  }
+  return etlStore.docs.filter((doc) => doc.kind === kind);
 });
 
 const assignAllSelected = computed(
@@ -639,77 +915,6 @@ function toggleAssignAll() {
     assignSelected.value = new Set(assignCandidates.value.map((d) => d.id));
   }
 }
-const poolSeq = ref(19);
-
-const previewSamples = computed(() => {
-  const preview = previewResult.value;
-  if (!preview) return [];
-  const list = preview.tableType === "literature" ? LIT_RECORDS : CASE_RECORDS;
-  return list.slice(0, 3).map((record) => ({
-    id: record.id,
-    title:
-      preview.tableType === "literature"
-        ? record.values.lit_1
-        : `${record.values.case_1} 岁 · ${record.values.case_23 || "未分型"}`,
-  }));
-});
-
-function tableTypeLabel(key) {
-  return TABLE_TYPES.find((type) => type.key === key)?.label || key;
-}
-
-function poolStatusMeta(status) {
-  return POOL_STATUS[status] || { label: status || "—", cls: "badge-muted" };
-}
-
-function poolPct(pool) {
-  if (!pool.total) return 0;
-  return Math.round(((pool.total - pool.remaining) / pool.total) * 100);
-}
-
-function invalidatePreview() {
-  previewResult.value = null;
-}
-
-function previewPool() {
-  const query = poolForm.query.trim();
-  const expected = Math.max(1, Number(poolForm.expected) || 1);
-  // 搜索词仅用于缩小范围；留空表示全部记录，同样可以预览
-  const seed = query
-    ? [...query].reduce((sum, ch) => sum + ch.charCodeAt(0), 0)
-    : 0;
-  const count = query ? Math.max(1, expected + (seed % 13) - 6) : expected;
-  previewResult.value = {
-    tableType: poolForm.tableType,
-    query: query || "全部记录",
-    expected,
-    count,
-  };
-  showToast(`预览命中 ${count} 条记录（mock）`);
-}
-
-function confirmPool() {
-  if (!previewResult.value) {
-    showToast("请先预览命中结果，再确认建池", "error");
-    return;
-  }
-  const id = `POOL-2025-${String(poolSeq.value).padStart(3, "0")}`;
-  poolSeq.value += 1;
-  const count = previewResult.value.count;
-  POOLS.value.unshift({
-    id,
-    tableType: previewResult.value.tableType,
-    status: "pending",
-    remaining: count,
-    total: count,
-    deadline: "2025-03-28",
-    claims: [],
-  });
-  showToast(`任务池 ${id} 已创建，共 ${count} 条，等待指派（mock）`);
-  poolForm.query = "";
-  previewResult.value = null;
-  wizardOpen.value = false;
-}
 
 function assignPool(pool) {
   assignTarget.value = pool;
@@ -724,6 +929,10 @@ function confirmAssign() {
   const task = annotationStore.assign(ids, assignAnnotator.value);
   if (pool.status === "pending") pool.status = "active";
   pool.remaining = Math.max(0, pool.remaining - ids.length);
+  if (Array.isArray(pool.docIds)) {
+    pool.docIds = pool.docIds.filter((id) => !ids.includes(id));
+  }
+  if (pool.remaining === 0) pool.status = "done";
   pool.claims = pool.claims || [];
   pool.claims.unshift({
     taskId: task.id,
@@ -1452,11 +1661,12 @@ onBeforeUnmount(() => {
 }
 
 /* ── 建池向导 ── */
+.modal-box.wizard-modal { width: 980px; }
 .wizard-grid {
-  display: grid;
-  grid-template-columns: 140px minmax(220px, 1fr) 110px auto;
-  align-items: end;
-  gap: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
 }
 .wizard-field {
   display: flex;
@@ -1464,6 +1674,11 @@ onBeforeUnmount(() => {
   gap: 6px;
   min-width: 0;
 }
+.type-field { flex: 0 0 130px; width: 130px; }
+.query-field { flex: 1 1 220px; min-width: 180px; }
+.expected-field { flex: 0 0 100px; width: 100px; }
+.confidence-field { flex: 0 0 120px; width: 120px; }
+.lit-type-field { flex: 0 0 150px; width: 150px; }
 .wizard-label {
   font-size: 11px;
   font-weight: 500;
@@ -1479,96 +1694,72 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 .wizard-actions .btn-primary {
   height: 34px;
   padding: 0 16px;
   white-space: nowrap;
 }
-.wizard-actions .btn-sm {
-  height: 34px;
-  padding: 0 16px;
+.wizard-actions .btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
-.preview-box {
-  margin-top: 14px;
-  padding: 11px 13px;
-  border: 1px solid var(--teal-border);
-  border-radius: 8px;
-  background: #f6fbfa;
-}
-.preview-head {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.preview-badge {
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: var(--teal);
-  color: #fff;
-  font-size: 10px;
-}
-.preview-count {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--teal);
-  font-variant-numeric: tabular-nums;
-}
-.preview-target,
-.preview-query {
+.wizard-hint {
+  margin: 10px 0;
   font-size: 11px;
+  color: var(--ink-400);
+}
+.pool-doc-box {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pool-doc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #fafbfb;
+  font-size: 12px;
   color: var(--ink-500);
 }
-.preview-query {
-  color: var(--ink-400);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 360px;
-}
-.preview-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.pool-doc-head span:last-child { color: var(--ink-400); }
+.pool-doc-scroll { max-height: 380px; overflow: auto; }
+.pool-doc-table { min-width: 680px; }
+.doc-check { width: 40px; text-align: center; }
+.doc-state { width: 100px; white-space: nowrap; }
+.doc-state .badge { white-space: nowrap; }
+.doc-conf { width: 80px; }
+.doc-lit-type { width: 140px; }
+.pool-doc-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-.preview-list li {
-  display: flex;
-  align-items: baseline;
-  gap: 9px;
+  gap: 2px;
   min-width: 0;
 }
-.preview-id {
-  flex-shrink: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10px;
-  color: var(--teal-dark);
-}
-.preview-title {
-  font-size: 11px;
-  color: var(--ink-500);
-  white-space: nowrap;
+.pool-doc-id { font-size: 10px; color: var(--ink-400); }
+.pool-doc-name {
+  max-width: 420px;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
 }
-.preview-foot {
-  margin: 8px 0 0;
-  font-size: 10px;
-  color: var(--ink-400);
+.cell-lit-type { font-size: 12px; color: var(--ink-500); }
+.row-check {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--teal);
+  cursor: pointer;
 }
-.preview-empty {
-  margin-top: 14px;
-  padding: 10px 13px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  font-size: 11px;
-  color: var(--ink-400);
-  text-align: center;
-}
+.row-check:disabled { opacity: 0.35; cursor: not-allowed; }
+.conf { font-size: 12px; font-weight: 600; }
+.conf-high { color: var(--ok); }
+.conf-mid { color: var(--warn); }
+.conf-low { color: var(--danger); }
 
 /* ── 表格通用 ── */
 .table-wrap {
@@ -2154,11 +2345,9 @@ onBeforeUnmount(() => {
 
 /* ── 响应式 ── */
 @media (max-width: 1080px) {
-  .wizard-grid {
-    grid-template-columns: 140px minmax(0, 1fr) 110px;
-  }
   .wizard-actions {
-    grid-column: 1 / -1;
+    width: 100%;
+    margin-left: 0;
     justify-content: flex-end;
   }
   .task-cards {
@@ -2185,16 +2374,19 @@ onBeforeUnmount(() => {
     flex-direction: column;
     gap: 5px;
   }
-  .wizard-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .type-field,
+  .query-field,
+  .expected-field,
+  .confidence-field,
+  .lit-type-field {
+    flex: 1 1 100%;
+    width: auto;
   }
   .wizard-actions {
-    grid-column: auto;
     justify-content: stretch;
   }
-  .wizard-actions .btn-primary,
-  .wizard-actions .btn-sm {
-    flex: 1;
+  .wizard-actions .btn-primary {
+    width: 100%;
   }
   .task-cards {
     grid-template-columns: minmax(0, 1fr);
