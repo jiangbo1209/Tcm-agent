@@ -98,7 +98,7 @@ const TODOS = [
     desc: "文献 14 · 病案 7",
     tone: "amber",
     cta: "进入复核",
-    to: "/admin/data?kind=literature",
+    to: "/admin/tasks?tab=review",
   },
   {
     count: 7,

@@ -1,21 +1,5 @@
 <template>
   <div class="admin-page">
-    <!-- 子页签 -->
-    <div class="sub-tabs" role="tablist" aria-label="标注任务视图">
-      <button
-        v-for="tab in TABS"
-        :key="tab.key"
-        class="sub-tab"
-        :class="{ active: activeTab === tab.key }"
-        type="button"
-        role="tab"
-        :aria-selected="activeTab === tab.key"
-        @click="activeTab = tab.key"
-      >
-        {{ tab.label }}
-      </button>
-    </div>
-
     <!-- ───────── 任务池 ───────── -->
     <div v-show="activeTab === 'pools'" class="tab-body tab-fill">
       <div class="pool-overview-row">
@@ -524,27 +508,19 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { LIT_RECORDS, CASE_RECORDS } from "../../data/dorMock";
 import { annotationStore } from "../../stores/annotation";
 import { resolveOriginal } from "../../data/originals";
 import QualityView from "./QualityView.vue";
 
-/* ───────── 页签 ───────── */
-const TABS = [
-  { key: "pools", label: "任务池" },
-  { key: "review", label: "复核队列" },
-  { key: "quality", label: "质检看板" },
-  { key: "logs", label: "操作记录" },
-];
-const activeTab = ref("pools");
-
-
-
-function tabCount(key) {
-  if (key === "pools") return POOLS.value.length;
-  if (key === "review") return REVIEW_TASKS.length;
-  return LOGS.value.length;
-}
+/* ───────── 页签（由侧栏下拉控制） ───────── */
+const route = useRoute();
+const TAB_KEYS = ["pools", "review", "quality", "logs"];
+const activeTab = computed(() => {
+  const tab = String(route.query.tab || "");
+  return TAB_KEYS.includes(tab) ? tab : "pools";
+});
 
 /* ───────── toast ───────── */
 const toast = ref({ visible: false, message: "", type: "success" });
@@ -1433,59 +1409,6 @@ onBeforeUnmount(() => {
   background: var(--line);
 }
 
-/* ── 子页签 ── */
-.sub-tabs {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 4px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 16px;
-}
-.sub-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 16px 11px;
-  border: none;
-  background: transparent;
-  color: var(--ink-500);
-  font-size: 13px;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-.sub-tab:hover {
-  color: var(--ink-700);
-}
-.sub-tab.active {
-  color: var(--teal-dark);
-  font-weight: 600;
-}
-.sub-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--teal);
-}
-.sub-count {
-  min-width: 19px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #f1f3f4;
-  color: var(--ink-500);
-  font-size: 10px;
-  font-weight: 600;
-  text-align: center;
-}
-.sub-tab.active .sub-count {
-  background: var(--teal-soft);
-  color: var(--teal);
-}
 .tab-body {
   min-height: 200px;
 }

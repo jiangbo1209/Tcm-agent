@@ -22,17 +22,61 @@
       </div>
 
       <nav class="nav">
-        <router-link
-          v-for="item in navItems"
-          :key="item.to"
-          :to="item.to"
-          class="nav-item"
-          :class="{ active: isActive(item.to) }"
-          :title="isCollapsed ? item.label : undefined"
-        >
-          <span class="nav-icon" v-html="item.icon"></span>
-          <span v-if="!isCollapsed">{{ item.label }}</span>
-        </router-link>
+        <template v-for="item in navItems" :key="item.key">
+          <router-link
+            v-if="!item.children"
+            :to="item.to"
+            class="nav-item"
+            :class="{ active: isActive(item.to) }"
+            :title="isCollapsed ? item.label : undefined"
+            @click="openGroup = ''"
+          >
+            <span class="nav-icon" v-html="item.icon"></span>
+            <span v-if="!isCollapsed">{{ item.label }}</span>
+          </router-link>
+
+          <div v-else class="nav-group">
+            <button
+              class="nav-item nav-parent"
+              :class="{ active: isGroupActive(item) }"
+              :title="isCollapsed ? item.label : undefined"
+              :aria-expanded="!isCollapsed && openGroup === item.key"
+              type="button"
+              @click="toggleGroup(item)"
+            >
+              <span class="nav-icon" v-html="item.icon"></span>
+              <span v-if="!isCollapsed">{{ item.label }}</span>
+              <svg
+                v-if="!isCollapsed"
+                class="nav-chevron"
+                :class="{ open: openGroup === item.key }"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+
+            <div v-if="!isCollapsed && openGroup === item.key" class="nav-sub">
+              <router-link
+                v-for="child in item.children"
+                :key="child.to"
+                :to="child.to"
+                class="nav-sub-item"
+                :class="{ active: isChildActive(child.to) }"
+                @click="openGroup = ''"
+              >
+                <span class="nav-sub-dot"></span>
+                {{ child.label }}
+              </router-link>
+            </div>
+          </div>
+        </template>
       </nav>
 
       <div v-if="showChatHistory && !isCollapsed" class="chat-history">
@@ -126,13 +170,49 @@ try {
 } catch {
   isCollapsed.value = false;
 }
-function toggleCollapse() {
-  isCollapsed.value = !isCollapsed.value;
+function setCollapsed(value) {
+  isCollapsed.value = value;
   try {
-    localStorage.setItem(COLLAPSE_KEY, isCollapsed.value ? "1" : "0");
+    localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
   } catch {
     /* ignore */
   }
+}
+function toggleCollapse() {
+  setCollapsed(!isCollapsed.value);
+}
+
+const openGroup = ref("");
+
+function toggleGroup(item) {
+  if (isCollapsed.value) {
+    setCollapsed(false);
+    openGroup.value = item.key;
+    return;
+  }
+  openGroup.value = openGroup.value === item.key ? "" : item.key;
+}
+
+function defaultQuery(path, key) {
+  if (path === "/admin/data" && key === "kind") return "literature";
+  if (path === "/admin/tasks" && key === "tab") return "pools";
+  if (path === "/annotate/workbench" && key === "tab") return "tasks";
+  return "";
+}
+
+function isChildActive(to) {
+  const resolved = router.resolve(to);
+  if (route.path !== resolved.path) return false;
+  const keys = Object.keys(resolved.query);
+  if (!keys.length) return true;
+  return keys.every((key) => {
+    const current = route.query[key] ?? defaultQuery(resolved.path, key);
+    return String(current) === String(resolved.query[key]);
+  });
+}
+
+function isGroupActive(item) {
+  return (item.children || []).some((child) => isChildActive(child.to));
 }
 
 const ICONS = {
@@ -151,27 +231,66 @@ const ICONS = {
 };
 
 const NAV = {
-  normal: [{ to: "/chat", label: "智能问答", icon: "chat" }],
+  normal: [{ key: "chat", to: "/chat", label: "智能问答", icon: "chat" }],
   professional: [
-    { to: "/chat", label: "智能问答", icon: "chat" },
-    { to: "/search", label: "智能搜索", icon: "search" },
-    { to: "/graph", label: "知识图谱", icon: "graph" },
+    { key: "chat", to: "/chat", label: "智能问答", icon: "chat" },
+    { key: "search", to: "/search", label: "智能搜索", icon: "search" },
+    { key: "graph", to: "/graph", label: "知识图谱", icon: "graph" },
   ],
   annotator: [
-    { to: "/annotate/tasks", label: "任务领取", icon: "tasks" },
-    { to: "/annotate/workbench", label: "标注工作台", icon: "openbook" },
+    { key: "tasks", to: "/annotate/tasks", label: "任务领取", icon: "tasks" },
+    {
+      key: "workbench",
+      label: "标注工作台",
+      icon: "openbook",
+      children: [
+        { to: "/annotate/workbench?tab=tasks", label: "标注任务" },
+        { to: "/annotate/workbench?tab=rework", label: "返工箱" },
+        { to: "/annotate/workbench?tab=records", label: "我的标注记录" },
+      ],
+    },
   ],
   admin: [
-    { to: "/admin", label: "平台总览", icon: "dashboard" },
-    { to: "/admin/sources", label: "数据源管理", icon: "upload" },
-    { to: "/admin/data", label: "数据管理", icon: "book" },
-    { to: "/admin/tasks", label: "标注管理", icon: "tasks" },
-    { to: "/admin/users", label: "用户管理", icon: "users" },
+    { key: "dashboard", to: "/admin", label: "平台总览", icon: "dashboard" },
+    {
+      key: "sources",
+      label: "数据源管理",
+      icon: "upload",
+      children: [
+        { to: "/admin/sources/resources", label: "资源管理" },
+        { to: "/admin/sources/settings", label: "基础配置" },
+      ],
+    },
+    {
+      key: "data",
+      label: "数据管理",
+      icon: "book",
+      children: [
+        { to: "/admin/data?kind=literature", label: "文献库" },
+        { to: "/admin/data?kind=case", label: "病案库" },
+      ],
+    },
+    {
+      key: "annotation",
+      label: "标注管理",
+      icon: "tasks",
+      children: [
+        { to: "/admin/tasks?tab=pools", label: "任务池" },
+        { to: "/admin/tasks?tab=review", label: "复核队列" },
+        { to: "/admin/tasks?tab=quality", label: "质检看板" },
+        { to: "/admin/tasks?tab=logs", label: "操作记录" },
+      ],
+    },
+    { key: "users", to: "/admin/users", label: "用户管理", icon: "users" },
   ],
 };
 
 const navItems = computed(() =>
-  (NAV[session.state.role] || []).map((i) => ({ ...i, icon: ICONS[i.icon] })),
+  (NAV[session.state.role] || []).map((item) => ({
+    ...item,
+    key: item.key || item.to,
+    icon: ICONS[item.icon],
+  })),
 );
 
 function isActive(to) {
@@ -224,6 +343,52 @@ function switchRole() {
 .nav-item.active { background: rgba(0, 121, 107, 0.22); color: #7ff0df; }
 .nav-icon { width: 16px; height: 16px; display: inline-flex; }
 .nav-icon :deep(svg) { width: 16px; height: 16px; }
+
+.nav-group { display: flex; flex-direction: column; }
+.nav-parent {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-chevron {
+  margin-left: auto;
+  width: 14px;
+  height: 14px;
+  opacity: 0.55;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+.nav-chevron.open { transform: rotate(180deg); }
+.nav-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 5px 26px;
+}
+.nav-sub-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: #aab4c0;
+  text-decoration: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.nav-sub-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.nav-sub-item.active { background: rgba(0, 121, 107, 0.22); color: #7ff0df; }
+.nav-sub-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #6b7885;
+  flex-shrink: 0;
+}
+.nav-sub-item.active .nav-sub-dot { background: #7ff0df; }
 
 .chat-history { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
 .ch-new {

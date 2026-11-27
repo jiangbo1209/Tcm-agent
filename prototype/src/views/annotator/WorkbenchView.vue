@@ -1,33 +1,5 @@
 <template>
-  <div class="admin-page" :class="{ 'workbench-fill': activeTab === 'tasks' }">
-    <!-- 页签 -->
-    <div class="tabs">
-      <button
-        class="tab"
-        :class="{ active: activeTab === 'tasks' }"
-        @click="switchTab('tasks')"
-      >
-        标注任务
-        <span class="tab-count">{{ activeTasks.length }}</span>
-      </button>
-      <button
-        class="tab"
-        :class="{ active: activeTab === 'rework' }"
-        @click="switchTab('rework')"
-      >
-        返工箱
-        <span class="tab-count">{{ reworkTasks.length }}</span>
-      </button>
-      <button
-        class="tab"
-        :class="{ active: activeTab === 'records' }"
-        @click="switchTab('records')"
-      >
-        我的标注记录
-        <span class="tab-count">{{ records.length }}</span>
-      </button>
-    </div>
-
+  <div class="admin-page workbench-fill">
     <template v-if="activeTab === 'tasks'">
       <!-- 任务卡片 -->
       <div class="review-carousel">
@@ -370,6 +342,7 @@
 
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import { CASE_GROUPS, LIT_GROUPS, flattenGroups } from "../../constants/dorFields";
 import { resolveOriginal } from "../../data/originals";
 import { etlStore } from "../../stores/etl";
@@ -492,7 +465,12 @@ const records = [
   },
 ];
 
-const activeTab = ref("tasks");
+const route = useRoute();
+const WORKBENCH_TABS = ["tasks", "rework", "records"];
+const activeTab = computed(() => {
+  const tab = String(route.query.tab || "");
+  return WORKBENCH_TABS.includes(tab) ? tab : "tasks";
+});
 const activeTasks = computed(() =>
   annotationStore.tasks.filter((t) => ["assigned", "drafting"].includes(t.status)),
 );
@@ -648,13 +626,6 @@ function ensureTaskSelection() {
   loadItem(selectedDocId.value);
 }
 
-function switchTab(tab) {
-  activeTab.value = tab;
-  if (tab === "tasks") {
-    ensureTaskSelection();
-  }
-}
-
 function selectTask(task) {
   selectedTaskId.value = task.id;
   syncTaskItems(task);
@@ -788,60 +759,16 @@ function confirmSubmit() {
 </script>
 
 <style scoped>
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-
-.tab {
-  position: relative;
-  padding: 9px 16px 11px;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  color: var(--ink-500);
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.tab:hover {
-  color: var(--ink-700);
-}
-
-.tab.active {
-  color: var(--teal-dark);
-  font-weight: 600;
-}
-
-.tab.active::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--teal);
-}
-
-.tab-count {
-  margin-left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: #eef1f1;
-  font-size: 10px;
-  color: var(--ink-500);
-}
-
-.tab.active .tab-count {
-  background: var(--teal-soft);
-  color: var(--teal-dark);
-}
+.workbench-fill { display: flex; flex-direction: column; height: 100%; }
+.workbench-fill .review-carousel { flex-shrink: 0; }
+.workbench-fill .work-layout { flex: 1 1 auto; height: auto; min-height: 560px; }
+.workbench-fill .review-panel,
+.workbench-fill .records { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.workbench-fill .review-panel .table-wrap,
+.workbench-fill .records .table-wrap { flex: 1 1 auto; min-height: 0; overflow: auto; }
 
 /* ── 标注任务卡片 ── */
-.review-carousel { display: flex; align-items: stretch; gap: 10px; margin-bottom: 16px; }
+.review-carousel { display: flex; align-items: stretch; flex-shrink: 0; gap: 10px; margin-bottom: 16px; }
 .carousel-arrow {
   flex: 0 0 34px; width: 34px; border: none; background: transparent;
   color: #64748b; opacity: 0.35; cursor: pointer; border-radius: 8px;
@@ -903,6 +830,7 @@ function confirmSubmit() {
 }
 .task-time { margin: 6px 0 0; font-size: 10px; color: var(--ink-400); }
 .review-empty {
+  flex: 1;
   padding: 46px 20px;
   border: 1px dashed #d8dfe2;
   border-radius: 10px;
@@ -912,10 +840,6 @@ function confirmSubmit() {
 .review-empty p { margin: 0 0 6px; font-size: 13px; color: var(--ink-700); }
 .review-empty span { font-size: 11px; color: var(--ink-400); }
 
-.workbench-fill { display: flex; flex-direction: column; height: 100%; }
-.workbench-fill .tabs,
-.workbench-fill .review-carousel { flex-shrink: 0; }
-.workbench-fill .work-layout { flex: 1 1 auto; height: auto; min-height: 560px; }
 .work-layout {
   display: flex;
   gap: 12px;
