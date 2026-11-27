@@ -29,7 +29,6 @@
             class="nav-item"
             :class="{ active: isActive(item.to) }"
             :title="isCollapsed ? item.label : undefined"
-            @click="openGroup = ''"
           >
             <span class="nav-icon" v-html="item.icon"></span>
             <span v-if="!isCollapsed">{{ item.label }}</span>
@@ -40,7 +39,7 @@
               class="nav-item nav-parent"
               :class="{ active: isGroupActive(item) }"
               :title="isCollapsed ? item.label : undefined"
-              :aria-expanded="!isCollapsed && openGroup === item.key"
+              :aria-expanded="!isCollapsed && isGroupOpen(item.key)"
               type="button"
               @click="toggleGroup(item)"
             >
@@ -49,7 +48,7 @@
               <svg
                 v-if="!isCollapsed"
                 class="nav-chevron"
-                :class="{ open: openGroup === item.key }"
+                :class="{ open: isGroupOpen(item.key) }"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -62,16 +61,14 @@
               </svg>
             </button>
 
-            <div v-if="!isCollapsed && openGroup === item.key" class="nav-sub">
+            <div v-if="!isCollapsed && isGroupOpen(item.key)" class="nav-sub">
               <router-link
                 v-for="child in item.children"
                 :key="child.to"
                 :to="child.to"
                 class="nav-sub-item"
                 :class="{ active: isChildActive(child.to) }"
-                @click="openGroup = ''"
               >
-                <span class="nav-sub-dot"></span>
                 {{ child.label }}
               </router-link>
             </div>
@@ -182,15 +179,23 @@ function toggleCollapse() {
   setCollapsed(!isCollapsed.value);
 }
 
-const openGroup = ref("");
+const openGroups = ref([]);
+
+function isGroupOpen(key) {
+  return openGroups.value.includes(key);
+}
 
 function toggleGroup(item) {
   if (isCollapsed.value) {
     setCollapsed(false);
-    openGroup.value = item.key;
+    if (!isGroupOpen(item.key)) {
+      openGroups.value = [...openGroups.value, item.key];
+    }
     return;
   }
-  openGroup.value = openGroup.value === item.key ? "" : item.key;
+  openGroups.value = isGroupOpen(item.key)
+    ? openGroups.value.filter((key) => key !== item.key)
+    : [...openGroups.value, item.key];
 }
 
 function defaultQuery(path, key) {
@@ -327,7 +332,7 @@ function switchRole() {
 .brand-text strong { color: #fff; font-size: 14px; letter-spacing: 0.5px; }
 .brand-text span { font-size: 10px; color: #7f8c9b; }
 
-.nav { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
+.nav { display: flex; flex-direction: column; gap: 2px; flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .nav-item {
   display: flex;
   align-items: center;
@@ -349,7 +354,7 @@ function switchRole() {
   width: 100%;
   border: none;
   background: transparent;
-  font: inherit;
+  font-family: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -371,24 +376,15 @@ function switchRole() {
 .nav-sub-item {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 6px;
   color: #aab4c0;
   text-decoration: none;
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .nav-sub-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
 .nav-sub-item.active { background: rgba(0, 121, 107, 0.22); color: #7ff0df; }
-.nav-sub-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #6b7885;
-  flex-shrink: 0;
-}
-.nav-sub-item.active .nav-sub-dot { background: #7ff0df; }
 
 .chat-history { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); }
 .ch-new {
