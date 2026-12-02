@@ -47,7 +47,7 @@
     }
     #sankey {
       width: 100%;
-      height: 820px;
+      height: 1000px;
     }
     @media (max-width: 900px) {
       .page { padding: 16px; }
@@ -60,7 +60,7 @@
     <div class="card">
       <header>
         <h1>DOR 文档分类桑基图</h1>
-        <p>原始目录 → 文档类型 → 字段组 · 文献仅保留「现代文献基本信息」，病案/方案为 8 组示例均分；小类目录在图中合并显示</p>
+        <p>原始目录 → 文档类型 → 字段组 · 文献仅保留「现代文献基本信息」，病案/方案为 8 组示例均分；指南/规范/共识/路径分开标识</p>
       </header>
       <div id="sankey"></div>
     </div>
@@ -69,12 +69,16 @@
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script>
     const nodes = [
-      // 左侧：原始目录（小类目录合并为「指南/规范/共识/路径」）
+      // 左侧：原始目录（指南/规范/共识/路径分开标识）
       { name: "临床试验/文献库", color: "#8fb8b1" },
       { name: "病案库-1", color: "#d9a86c" },
       { name: "方案库-3", color: "#7fa8cc" },
       { name: "方案库-1", color: "#749ec4" },
-      { name: "指南/规范/共识/路径（188）", color: "#b5d1e6" },
+      { name: "指南", color: "#9fb8d8" },
+      { name: "规范", color: "#b5d1e6" },
+      { name: "共识", color: "#8fb0d4" },
+      { name: "路径", color: "#c1daeb" },
+      { name: "指南共识", color: "#a9c8e1" },
       // 中间：文档类型
       { name: "文献", color: "#00796b" },
       { name: "病案", color: "#b06a00" },
@@ -104,7 +108,11 @@
       ["病案库-1", "病案", 5882],
       ["方案库-3", "方案", 13900],
       ["方案库-1", "方案", 8179],
-      ["指南/规范/共识/路径（188）", "方案", 188],
+      ["指南", "方案", 52],
+      ["规范", "方案", 25],
+      ["共识", "方案", 44],
+      ["路径", "方案", 11],
+      ["指南共识", "方案", 56],
       ["文献", "现代文献基本信息", 17071],
       ["病案", "患者基本资料", 735.25],
       ["病案", "DOR相关指标", 735.25],
@@ -147,7 +155,7 @@
       node: {
         label: nodes.map((node) => node.name),
         color: nodes.map((node) => node.color),
-        pad: 18,
+        pad: 24,
         thickness: 18,
         line: { color: "#ffffff", width: 0.5 },
         font: {
