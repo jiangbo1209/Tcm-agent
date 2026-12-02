@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DOR 文档分类桑基图</title>
+  <style>
+    :root {
+      --bg: #f5f8f7;
+      --card: #ffffff;
+      --ink: #1f2d2b;
+      --muted: #6b7c78;
+      --line: #dfe8e5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    }
+    .page {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 28px 32px 36px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 12px 36px rgba(20, 60, 55, 0.07);
+      overflow: hidden;
+    }
+    header {
+      padding: 20px 24px 0;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    #sankey {
+      width: 100%;
+      height: 820px;
+    }
+    @media (max-width: 900px) {
+      .page { padding: 16px; }
+      #sankey { height: 720px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="card">
+      <header>
+        <h1>DOR 文档分类桑基图</h1>
+        <p>原始目录 → 文档类型 → 字段组 · 文献仅保留「现代文献基本信息」，病案/方案为 8 组示例均分；小类目录在图中合并显示</p>
+      </header>
+      <div id="sankey"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script>
+    const nodes = [
+      // 左侧：原始目录（小类目录合并为「指南/规范/共识/路径」）
+      { name: "临床试验/文献库", color: "#8fb8b1" },
+      { name: "病案库-1", color: "#d9a86c" },
+      { name: "方案库-3", color: "#7fa8cc" },
+      { name: "方案库-1", color: "#749ec4" },
+      { name: "指南/规范/共识/路径（188）", color: "#b5d1e6" },
+      // 中间：文档类型
+      { name: "文献", color: "#00796b" },
+      { name: "病案", color: "#b06a00" },
+      { name: "方案", color: "#1565c0" },
+      // 右侧：字段组
+      { name: "现代文献基本信息", color: "#00796b" },
+      { name: "患者基本资料", color: "#b06a00" },
+      { name: "DOR相关指标", color: "#bf7a12" },
+      { name: "中医四诊资料", color: "#c98a2a" },
+      { name: "临床证型分布", color: "#d29a42" },
+      { name: "治疗方案", color: "#dbaa5a" },
+      { name: "治疗时序信息", color: "#e4ba72" },
+      { name: "临床结局", color: "#edca8a" },
+      { name: "安全性结局", color: "#f6daa2" },
+      { name: "研究对象", color: "#00897b" },
+      { name: "中医证型", color: "#009688" },
+      { name: "中医治疗方案", color: "#26a69a" },
+      { name: "西医治疗方案", color: "#4db6ac" },
+      { name: "疗效指标", color: "#80cbc4" },
+      { name: "辅助生殖相关指标", color: "#a7d8d2" },
+      { name: "安全性信息", color: "#c8e6e2" },
+    ];
+
+    const nodeIndex = Object.fromEntries(nodes.map((node, i) => [node.name, i]));
+    const flows = [
+      ["临床试验/文献库", "文献", 17071],
+      ["病案库-1", "病案", 5882],
+      ["方案库-3", "方案", 13900],
+      ["方案库-1", "方案", 8179],
+      ["指南/规范/共识/路径（188）", "方案", 188],
+      ["文献", "现代文献基本信息", 17071],
+      ["病案", "患者基本资料", 735.25],
+      ["病案", "DOR相关指标", 735.25],
+      ["病案", "中医四诊资料", 735.25],
+      ["病案", "临床证型分布", 735.25],
+      ["病案", "治疗方案", 735.25],
+      ["病案", "治疗时序信息", 735.25],
+      ["病案", "临床结局", 735.25],
+      ["病案", "安全性结局", 735.25],
+      ["方案", "现代文献基本信息", 2783.375],
+      ["方案", "研究对象", 2783.375],
+      ["方案", "中医证型", 2783.375],
+      ["方案", "中医治疗方案", 2783.375],
+      ["方案", "西医治疗方案", 2783.375],
+      ["方案", "疗效指标", 2783.375],
+      ["方案", "辅助生殖相关指标", 2783.375],
+      ["方案", "安全性信息", 2783.375],
+    ];
+
+    function rgba(hex, alpha) {
+      const h = hex.replace("#", "");
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    const link = flows.map(([source, target, value]) => ({
+      source: nodeIndex[source],
+      target: nodeIndex[target],
+      value,
+      color: rgba(nodes[nodeIndex[source]].color, 0.28),
+      hovertemplate: `${source} → ${target}<br>%{value:,} 条<extra></extra>`,
+    }));
+
+    const data = [{
+      type: "sankey",
+      orientation: "h",
+      arrangement: "snap",
+      node: {
+        label: nodes.map((node) => node.name),
+        color: nodes.map((node) => node.color),
+        pad: 18,
+        thickness: 18,
+        line: { color: "#ffffff", width: 0.5 },
+        font: {
+          family: "Noto Sans CJK SC, Source Han Sans SC, Microsoft YaHei, sans-serif",
+          size: 12,
+          color: "#243532",
+        },
+      },
+      link: {
+        source: link.map((item) => item.source),
+        target: link.map((item) => item.target),
+        value: link.map((item) => item.value),
+        color: link.map((item) => item.color),
+        hovertemplate: link.map((item) => item.hovertemplate),
+      },
+    }];
+
+    const layout = {
+      paper_bgcolor: "#ffffff",
+      plot_bgcolor: "#ffffff",
+      margin: { l: 24, r: 24, t: 10, b: 24 },
+      font: {
+        family: "Noto Sans CJK SC, Source Han Sans SC, Microsoft YaHei, sans-serif",
+        size: 12,
+        color: "#374151",
+      },
+    };
+
+    Plotly.newPlot("sankey", data, layout, {
+      responsive: true,
+      displayModeBar: false,
+      displaylogo: false,
+    });
+  </script>
+</body>
+</html>

@@ -488,116 +488,20 @@ location.reload();
 - 0 文件目录不会出现在 Sankey 中
 - 若「指南共识」应归为文献，则文献为 17,127、方案为 22,211
 
-### 15.2 Mermaid Sankey（英文标签 + 中文图例）
+### 15.2 Plotly Sankey（中文标签）
 
-Mermaid 当前版本的 Sankey CSV 解析器不支持中文节点名，中文会报：
+![DOR 文档分类桑基图](./assets/sankey-document-classification.png)
 
-```
-Expecting 'NEWLINE', 'EOF', 'COMMA', got 'NON_ESCAPED_TEXT'
-```
+[打开交互版 Plotly 桑基图](./sankey-document-classification.html)
 
-因此下图使用英文标签，中文含义见下方图例。数值继续使用真实目录计数；字段组数值为均分示例。
+说明：
 
-#### 15.2.1 左侧目录与中间类型
-
-| Mermaid 标签 | 中文含义 |
-|---|---|
-| `Clinical-Literature` | 临床试验/文献库 |
-| `Case-Library` | 病案库-1 |
-| `Clinical-Guidelines` | 临床试验/指南共识 |
-| `Protocol-Lib-3` | 方案库-3 |
-| `Protocol-3-Consensus` | 方案库-3/2_共识 |
-| `Protocol-3-Guideline` | 方案库-3/2_指南 |
-| `Protocol-3-Standard` | 方案库-3/2_规范 |
-| `Protocol-3-Pathway` | 方案库-3/2_路径 |
-| `Protocol-Lib-1` | 方案库-1 |
-| `Protocol-1-Standard` | 方案库-1/指南类/1_规范 |
-| `Protocol-1-Pathway` | 方案库-1/指南类/1_路径 |
-| `Protocol-1-Consensus` | 方案库-1/指南类/1_共识 |
-| `Protocol-1-Guideline` | 方案库-1/指南类/1_指南 |
-| `Literature` | 文献 |
-| `Case` | 病案 |
-| `Protocol` | 方案 |
-
-#### 15.2.2 右侧字段组
-
-| Mermaid 标签 | 中文含义 |
-|---|---|
-| `Modern-Article-Basic` | 现代文献基本信息 |
-| `Research-Object` | 研究对象 |
-| `TCM-Syndrome` | 中医证型 |
-| `TCM-Treatment` | 中医治疗方案 |
-| `Western-Treatment` | 西医治疗方案 |
-| `Efficacy-Outcomes` | 疗效指标 |
-| `ART-Indicators` | 辅助生殖相关指标 |
-| `Safety-Info` | 安全性信息 |
-| `Patient-Basic` | 患者基本资料 |
-| `DOR-Indicators` | DOR相关指标 |
-| `TCM-Four-Diagnoses` | 中医四诊资料 |
-| `Clinical-Syndrome-Distribution` | 临床证型分布 |
-| `Treatment-Plan` | 治疗方案 |
-| `Treatment-Timeline` | 治疗时序信息 |
-| `Clinical-Outcomes` | 临床结局 |
-| `Safety-Outcomes` | 安全性结局 |
-
-#### 15.2.3 Mermaid 代码
-
-```mermaid
----
-config:
-  sankey:
-    showValues: true
-    width: 1600
-    height: 900
-    nodeAlignment: justify
-    linkColor: gradient
----
-sankey
-
-Clinical-Literature,Literature,17071
-Case-Library,Case,5882
-Clinical-Guidelines,Protocol,56
-Protocol-Lib-3,Protocol,13900
-Protocol-3-Consensus,Protocol,30
-Protocol-3-Guideline,Protocol,24
-Protocol-3-Standard,Protocol,15
-Protocol-3-Pathway,Protocol,10
-Protocol-Lib-1,Protocol,8179
-Protocol-1-Standard,Protocol,10
-Protocol-1-Pathway,Protocol,1
-Protocol-1-Consensus,Protocol,14
-Protocol-1-Guideline,Protocol,28
-
-Literature,Modern-Article-Basic,17071
-
-Case,Patient-Basic,735.25
-Case,DOR-Indicators,735.25
-Case,TCM-Four-Diagnoses,735.25
-Case,Clinical-Syndrome-Distribution,735.25
-Case,Treatment-Plan,735.25
-Case,Treatment-Timeline,735.25
-Case,Clinical-Outcomes,735.25
-Case,Safety-Outcomes,735.25
-
-Protocol,Modern-Article-Basic,2783.375
-Protocol,Research-Object,2783.375
-Protocol,TCM-Syndrome,2783.375
-Protocol,TCM-Treatment,2783.375
-Protocol,Western-Treatment,2783.375
-Protocol,Efficacy-Outcomes,2783.375
-Protocol,ART-Indicators,2783.375
-Protocol,Safety-Info,2783.375
-```
-
-#### 15.2.4 说明
-
-- Mermaid Sankey 的 CSV 解析器目前不接受中文节点名，会报 `NON_ESCAPED_TEXT`；因此使用英文标签，图中语义由图例对应
-- 若需要图中直接显示中文，建议改用 ECharts、D3、Plotly 等 Sankey 实现，或生成 SVG/PNG 后嵌入 Markdown
-- Mermaid 不支持逐条连线单独设色，只能通过 `linkColor` 全局设置
-- 若一份文档同时属于多个字段组，需要先确定统计口径：
-  - 文档覆盖数：同一文档可流入多个字段组，中间节点出入流不一定守恒
-  - 字段实例数：按字段数量统计，出入流可保持守恒
-- 方案目前复用文献字段组；如方案有专属字段组，替换最后 8 行
+- Mermaid Sankey 的 CSV 解析器不接受中文节点名（会报 `NON_ESCAPED_TEXT`），因此改用 Plotly
+- 文献只保留「现代文献基本信息」一个字段组，17,071 条全部流入该节点
+- 病案 8 个字段组、方案 8 个字段组当前为均分示例，接入真实分类统计后替换
+- 左侧小类目录在图中合并为「指南/规范/共识/路径（188）」：
+  `56 + 30 + 24 + 15 + 10 + 10 + 1 + 14 + 28 = 188`，明细见 15.1 目录统计
+- 交互版通过 CDN 加载 Plotly；离线阅读使用上方 PNG
 
 ---
 
