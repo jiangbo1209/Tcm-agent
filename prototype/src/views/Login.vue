@@ -5,7 +5,7 @@
         <div class="brand-mark"></div>
         <div>
           <h1>TCM-DOR 知识图谱原型</h1>
-          <p>卵巢储备功能减退（DOR）文献与病案数据平台</p>
+          <p>卵巢储备功能减退（DOR）文献、病案与方案数据平台</p>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
 
       <div class="login-foot">
         <span>原型说明：所有数据为本地 mock，不连接后端</span>
-        <span>字段依据《DOR 文献库母版》65 + 41 列</span>
+        <span>字段依据《DOR 文献库母版》与方案抽取模板</span>
       </div>
     </div>
   </div>

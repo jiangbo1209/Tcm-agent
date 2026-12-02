@@ -52,6 +52,7 @@ button { font-family: inherit; }
 .badge-danger { background: #ffebee; color: var(--danger); }
 .badge-muted { background: #f5f5f5; color: #666; }
 .badge-teal { background: var(--teal-soft); color: var(--teal-dark); }
+.badge-protocol { background: #e3f2fd; color: #1565c0; }
 
 .filter-select { padding: 7px 10px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 13px; background: #fff; outline: none; }
 .filter-input { padding: 7px 10px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 13px; outline: none; width: 220px; }

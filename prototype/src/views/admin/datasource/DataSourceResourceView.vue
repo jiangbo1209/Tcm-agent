@@ -22,6 +22,7 @@
         <option value="">全部类型</option>
         <option value="lit">文献</option>
         <option value="case">病案</option>
+        <option value="protocol">方案</option>
       </select>
       <input v-model="searchQuery" class="filter-input" placeholder="搜索文档 / 编号..." />
       <button v-if="searchQuery" class="btn-clear" type="button" @click="searchQuery = ''">清除</button>
@@ -64,6 +65,7 @@
               <select v-model="doc.kind" class="filter-select row-select" @change="onKindChange(doc)">
                 <option value="lit">文献</option>
                 <option value="case">病案</option>
+                <option value="protocol">方案</option>
               </select>
             </td>
             <td><span class="badge" :class="stateCls(doc.state)">{{ stateLabel(doc.state) }}</span></td>
@@ -162,6 +164,7 @@
                   <select v-model="item.type" class="filter-select row-select" :disabled="item.status === 'uploading'">
                     <option value="lit">文献</option>
                     <option value="case">病案</option>
+                    <option value="protocol">方案</option>
                   </select>
                 </td>
                 <td><span class="badge" :class="qStatus(item.status).cls">{{ qStatus(item.status).label }}</span></td>
@@ -192,6 +195,7 @@
           <select v-model="settingsType" class="filter-select">
             <option value="lit">文献</option>
             <option value="case">病案</option>
+            <option value="protocol">方案</option>
           </select>
         </label>
         <p class="settings-hint">将对已选 {{ selectedIds.size }} 条资源生效</p>
@@ -234,8 +238,17 @@ const STATE_OPTIONS = [
   { key: "pending", label: "待抽取" },
   { key: "extracting", label: "抽取中" },
   { key: "failed", label: "抽取失败" },
-  { key: "graphed", label: "已完成" },
+  { key: "confirmed", label: "已确认" },
 ];
+
+const KIND_LABELS = {
+  lit: "文献",
+  case: "病案",
+  protocol: "方案",
+};
+function kindLabel(kind) {
+  return KIND_LABELS[kind] || kind || "—";
+}
 
 const docs = computed(() => etlStore.docs);
 const stateFilter = ref("");
@@ -258,7 +271,7 @@ function showToast(msg) {
 const filtered = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return docs.value.filter((d) => {
-    if (!["pending", "extracting", "failed", "graphed"].includes(d.state)) return false;
+    if (!["pending", "extracting", "failed", "confirmed"].includes(d.state)) return false;
     if (stateFilter.value && d.state !== stateFilter.value) return false;
     if (kindFilter.value && d.kind !== kindFilter.value) return false;
     if (q && !`${d.id} ${d.name}`.toLowerCase().includes(q)) return false;
@@ -316,7 +329,7 @@ function restoreSourceState() {
 
 restoreSourceState();
 
-const ELIGIBLE_STATES = ["pending", "extracting", "failed", "graphed"];
+const ELIGIBLE_STATES = ["pending", "extracting", "failed", "confirmed"];
 const eligibleDocs = computed(() => docs.value.filter((d) => ELIGIBLE_STATES.includes(d.state)));
 const eligibleCount = computed(() => eligibleDocs.value.length);
 function countKind(kind) {
@@ -324,7 +337,7 @@ function countKind(kind) {
 }
 function stateLabel(s) { return ETL_STATE_MAP[s]?.label || s; }
 function stateCls(s) {
-  if (s === "graphed") return "badge-ok";
+  if (s === "confirmed") return "badge-ok";
   if (s === "failed") return "badge-danger";
   if (s === "extracting") return "badge-warn";
   return "badge-muted";
@@ -360,7 +373,7 @@ function cancelDocs(ids) {
   showToast(`已取消抽取 ${ids.length} 条`);
 }
 function onKindChange(doc) {
-  showToast(`已将 ${doc.id} 设置为${doc.kind === "lit" ? "文献" : "病案"}`);
+  showToast(`已将 ${doc.id} 设置为${kindLabel(doc.kind)}`);
 }
 
 function onBatchAction() {
@@ -398,13 +411,18 @@ const settingsOpen = ref(false);
 const settingsType = ref("lit");
 function applySettings() {
   etlStore.setKind([...selectedIds.value], settingsType.value);
-  showToast(`已设置 ${selectedIds.value.size} 条资源为${settingsType.value === "lit" ? "文献" : "病案"}`);
+  showToast(`已设置 ${selectedIds.value.size} 条资源为${kindLabel(settingsType.value)}`);
   settingsOpen.value = false;
   selectedIds.value = new Set();
 }
 
 function openDetail(doc) {
-  const kind = doc.kind === "lit" ? "literature" : "case";
+  const kind =
+    doc.kind === "lit"
+      ? "literature"
+      : doc.kind === "protocol"
+        ? "protocol"
+        : "case";
   try {
     sessionStorage.setItem(
       RETURN_KEY,

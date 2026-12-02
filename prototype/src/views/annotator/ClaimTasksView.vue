@@ -12,6 +12,11 @@
         <span class="stat-hint">条</span>
       </div>
       <div class="stat-card">
+        <span class="stat-label">可领取方案</span>
+        <strong class="stat-value">{{ avail.protocol }}</strong>
+        <span class="stat-hint">条</span>
+      </div>
+      <div class="stat-card">
         <span class="stat-label">我的进行中任务</span>
         <strong class="stat-value">{{ myActive.length }}</strong>
         <span class="stat-hint">个</span>
@@ -36,8 +41,8 @@
         <article v-for="task in batches" :key="task.id" class="claim-card">
           <div class="claim-top">
             <span class="mono claim-id">{{ task.id }}</span>
-            <span class="badge" :class="task.kind === 'lit' ? 'badge-teal' : 'badge-warn'">
-              {{ task.kind === "lit" ? "文献" : "病案" }}
+            <span class="badge" :class="kindBadge(task.kind)">
+              {{ kindLabel(task.kind) }}
             </span>
           </div>
           <div class="claim-meta">
@@ -63,7 +68,7 @@
           <tbody>
             <tr v-for="t in myTasks" :key="t.id">
               <td class="mono">{{ t.id }}</td>
-              <td>{{ t.kind === "lit" ? "文献" : "病案" }}</td>
+              <td>{{ kindLabel(t.kind) }}</td>
               <td>{{ t.docIds.length }}</td>
               <td><span class="badge" :class="statusCls(t.status)">{{ statusLabel(t.status) }}</span></td>
               <td class="mono">{{ t.createdAt }}</td>
@@ -99,19 +104,32 @@ function showToast(msg) {
 }
 
 const available = computed(() => annotationStore.availableDocs());
+const KIND_META = {
+  lit: { label: "文献", badge: "badge-teal", prefix: "LIT" },
+  case: { label: "病案", badge: "badge-warn", prefix: "CASE" },
+  protocol: { label: "方案", badge: "badge-protocol", prefix: "PROTO" },
+};
+function kindLabel(kind) {
+  return KIND_META[kind]?.label || kind;
+}
+function kindBadge(kind) {
+  return KIND_META[kind]?.badge || "badge-muted";
+}
+
 const avail = computed(() => ({
   lit: available.value.filter((d) => d.kind === "lit").length,
   case: available.value.filter((d) => d.kind === "case").length,
+  protocol: available.value.filter((d) => d.kind === "protocol").length,
 }));
 
 const batches = computed(() => {
   const out = [];
-  for (const kind of ["lit", "case"]) {
+  for (const kind of ["lit", "case", "protocol"]) {
     const docs = available.value.filter((d) => d.kind === kind);
     for (let i = 0; i < docs.length; i += BATCH_SIZE) {
       const chunk = docs.slice(i, i + BATCH_SIZE);
       out.push({
-        id: `TASK-${kind === "lit" ? "LIT" : "CASE"}-${String(out.length + 1).padStart(3, "0")}`,
+        id: `TASK-${KIND_META[kind].prefix}-${String(out.length + 1).padStart(3, "0")}`,
         kind,
         count: chunk.length,
         docIds: chunk.map((d) => d.id),

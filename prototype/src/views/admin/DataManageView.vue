@@ -8,6 +8,12 @@
         @cancel="handleEditorCancel"
         @saved="handleEditorSaved"
       />
+      <ProtocolLibrary
+        v-else-if="activeKind === 'protocol'"
+        embedded
+        :initial-record-id="recordId"
+        @cancel="handleEditorCancel"
+      />
       <CaseLibrary
         v-else
         embedded
@@ -24,11 +30,16 @@ import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import LiteratureLibrary from "./LiteratureLibrary.vue";
 import CaseLibrary from "./CaseLibrary.vue";
+import ProtocolLibrary from "./ProtocolLibrary.vue";
 
 const route = useRoute();
 const router = useRouter();
 
-const activeKind = computed(() => (route.query.kind === "case" ? "case" : "literature"));
+const activeKind = computed(() => {
+  const kind = String(route.query.kind || "");
+  if (kind === "case" || kind === "protocol") return kind;
+  return "literature";
+});
 const recordId = computed(() => String(route.query.record || ""));
 
 function isFromSources() {

@@ -1,19 +1,20 @@
 import { reactive, computed } from "vue";
 import { LIT_RECORDS, CASE_RECORDS } from "../data/dorMock";
+import { PROTOCOL_RECORDS } from "../data/protocolMock";
 
 /**
  * ETL 文档状态机（原型）：
- * pending → extracting → review → validated → graphed
+ * pending → extracting → review → validated → confirmed
  *                      ↘ failed →（重试）extracting
- * review →（退回）pending；validated →（退回）review；graphed →（重抽）pending
+ * review →（退回）pending；validated →（退回）review；confirmed →（重抽）pending
  */
 export const ETL_STATES = [
   { key: "pending", label: "待抽取", color: "#6b7280", desc: "已入队，等待开始抽取" },
   { key: "extracting", label: "抽取中", color: "#1565c0", desc: "LLM 正在解析文档" },
   { key: "failed", label: "抽取失败", color: "#c62828", desc: "超时 / 版式 / 字段异常" },
   { key: "review", label: "待校验", color: "#f57f17", desc: "抽取完成，等待人工确认" },
-  { key: "validated", label: "待入图", color: "#00796b", desc: "校验通过，等待建图" },
-  { key: "graphed", label: "已完成", color: "#2e7d32", desc: "已入知识图谱" },
+  { key: "validated", label: "待确认", color: "#00796b", desc: "校验通过，等待确认可用" },
+  { key: "confirmed", label: "已确认", color: "#2e7d32", desc: "标注员标注、管理员复核通过，数据可用于检索与统计" },
   { key: "ignored", label: "已忽略", color: "#9ca3af", desc: "不参与处理流程" },
 ];
 
@@ -22,6 +23,7 @@ export const ETL_STATE_MAP = Object.fromEntries(ETL_STATES.map((s) => [s.key, s]
 export const ALL_KIND_META = {
   lit: { label: "文献", cls: "badge-teal" },
   case: { label: "病案", cls: "badge-warn" },
+  protocol: { label: "方案", cls: "badge-protocol" },
 };
 
 const ERROR_POOL = {
@@ -40,8 +42,15 @@ const ERROR_POOL = {
 };
 
 function buildDoc(record, index) {
-  const kind = record.id.startsWith("LIT") ? "lit" : "case";
-  const title = kind === "lit" ? record.values.lit_1 : `病案 ${record.id}`;
+  const kind = record.id.startsWith("LIT")
+    ? "lit"
+    : record.id.startsWith("PROTO")
+      ? "protocol"
+      : "case";
+  const title =
+    kind === "lit" || kind === "protocol"
+      ? record.values.lit_1
+      : `病案 ${record.id}`;
   return {
     id: record.id,
     name: title || record.id,
@@ -57,16 +66,27 @@ function buildDoc(record, index) {
   };
 }
 
-const baseDocs = [...LIT_RECORDS, ...CASE_RECORDS].map(buildDoc);
+const baseDocs = [...LIT_RECORDS, ...CASE_RECORDS, ...PROTOCOL_RECORDS].map(
+  buildDoc,
+);
 
-// 便于演示：按区段分配状态（40 份文档）
+// 便于演示：按区段分配状态（48 份文档）
 const STATE_PLAN = [
   ...Array(8).fill("pending"),
   ...Array(3).fill("extracting"),
   ...Array(5).fill("failed"),
   ...Array(16).fill("review"),
-  ...Array(6).fill("graphed"),
+  ...Array(6).fill("confirmed"),
   ...Array(2).fill("ignored"),
+  // 方案库：2 待校验、2 已确认、1 失败、3 待抽取
+  "review",
+  "review",
+  "confirmed",
+  "confirmed",
+  "failed",
+  "pending",
+  "pending",
+  "pending",
 ];
 
 baseDocs.forEach((doc, i) => {
@@ -78,7 +98,7 @@ baseDocs.forEach((doc, i) => {
   } else if (state === "review") {
     doc.errors = [pool[(i + 1) % pool.length]];
     if (i % 3 === 0) doc.errors.push(pool[(i + 2) % pool.length]);
-  } else if (state === "validated" || state === "graphed") {
+  } else if (state === "validated" || state === "confirmed") {
     doc.errors = [];
   } else {
     doc.errors = [];
@@ -92,7 +112,9 @@ const STATE_KEY = "tcm-dor-etl-doc-states-v1";
 try {
   const saved = JSON.parse(localStorage.getItem(STATE_KEY) || "{}");
   for (const d of docs) {
-    if (saved[d.id]) d.state = saved[d.id];
+    if (!saved[d.id]) continue;
+    // 兼容旧版本：graphed 已更名为 confirmed
+    d.state = saved[d.id] === "graphed" ? "confirmed" : saved[d.id];
   }
 } catch {
   /* ignore */
@@ -149,8 +171,8 @@ export const etlStore = {
   reject(ids) {
     this.setState(ids, "pending", "退回重抽");
   },
-  buildGraph(ids) {
-    this.setState(ids, "graphed", "执行入图");
+  confirm(ids) {
+    this.setState(ids, "confirmed", "确认可用");
   },
   backToReview(ids) {
     this.setState(ids, "review", "退回校验");

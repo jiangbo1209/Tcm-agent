@@ -124,7 +124,7 @@
                   <th>文档</th>
                   <th class="doc-state">状态</th>
                   <th class="doc-conf">置信度</th>
-                  <th class="doc-lit-type">文献类型</th>
+                  <th v-if="poolForm.tableType === 'literature'" class="doc-lit-type">文献类型</th>
                 </tr>
               </thead>
               <tbody>
@@ -154,10 +154,10 @@
                       {{ confidenceLabel(doc.confidence) }}
                     </span>
                   </td>
-                  <td class="cell-lit-type">{{ literatureTypeOf(doc) }}</td>
+                  <td v-if="poolForm.tableType === 'literature'" class="cell-lit-type">{{ literatureTypeOf(doc) }}</td>
                 </tr>
                 <tr v-if="filteredPoolDocs.length === 0">
-                  <td colspan="5" class="empty-row">当前筛选条件下暂无文件</td>
+                  <td :colspan="poolForm.tableType === 'literature' ? 5 : 4" class="empty-row">当前筛选条件下暂无文件</td>
                 </tr>
               </tbody>
             </table>
@@ -265,7 +265,7 @@
           >
             <div class="task-card-top">
               <span class="mono task-id">{{ task.id }}</span>
-              <span class="badge" :class="task.tableType === 'case' ? 'badge-warn' : 'badge-teal'">
+              <span class="badge" :class="reviewTaskBadge(task)">
                 {{ tableTypeLabel(task.tableType) }}
               </span>
             </div>
@@ -424,7 +424,7 @@
                   <input type="checkbox" :checked="assignSelected.has(doc.id)" @change="toggleAssignDoc(doc.id)" />
                 </td>
                 <td>{{ doc.id }} · {{ doc.name }}</td>
-                <td>{{ doc.kind === "lit" ? "文献" : "病案" }}</td>
+                <td>{{ kindLabel(doc.kind) }}</td>
                 <td>{{ Math.round(doc.confidence * 100) }}%</td>
               </tr>
               <tr v-if="assignCandidates.length === 0">
@@ -612,7 +612,13 @@ function showToast(message, type = "success") {
 const TABLE_TYPES = [
   { key: "literature", label: "文献表" },
   { key: "case", label: "病案表" },
+  { key: "protocol", label: "方案表" },
 ];
+
+const KIND_LABELS = { lit: "文献", case: "病案", protocol: "方案" };
+function kindLabel(kind) {
+  return KIND_LABELS[kind] || kind || "—";
+}
 
 const POOL_STATUS = {
   active: { label: "进行中", cls: "badge-teal" },
@@ -699,7 +705,11 @@ const selectedCount = computed(() => poolSelected.value.size);
 const limitReached = computed(() => selectedCount.value >= selectionLimit.value);
 
 const poolKind = computed(() =>
-  poolForm.tableType === "case" ? "case" : "lit",
+  poolForm.tableType === "case"
+    ? "case"
+    : poolForm.tableType === "protocol"
+      ? "protocol"
+      : "lit",
 );
 
 const literatureTypeOf = (doc) =>
@@ -758,7 +768,7 @@ function etlStateLabel(state) {
 
 function etlStateClass(state) {
   if (state === "review") return "badge-warn";
-  if (state === "graphed") return "badge-ok";
+  if (state === "confirmed") return "badge-ok";
   if (state === "failed") return "badge-danger";
   if (state === "extracting") return "badge-teal";
   return "badge-muted";
@@ -886,7 +896,12 @@ const assignSelected = ref(new Set());
 const assignCandidates = computed(() => {
   if (!assignTarget.value) return [];
   const pool = assignTarget.value;
-  const kind = pool.tableType === "case" ? "case" : "lit";
+  const kind =
+    pool.tableType === "case"
+      ? "case"
+      : pool.tableType === "protocol"
+        ? "protocol"
+        : "lit";
   if (Array.isArray(pool.docIds)) {
     return pool.docIds
       .map((id) => etlStore.get(id))
@@ -1191,8 +1206,10 @@ const EXTRA_REVIEW_META = [
   { id: "TK-2025-083", tableType: "literature", annotator: "王芳", submittedAt: "2025-03-18 14:10" },
   { id: "TK-2025-082", tableType: "case", annotator: "陈晨", submittedAt: "2025-03-18 11:25" },
   { id: "TK-2025-081", tableType: "literature", annotator: "赵磊", submittedAt: "2025-03-17 17:05" },
-  { id: "TK-2025-080", tableType: "case", annotator: "周静", submittedAt: "2025-03-17 15:30" },
+  { id: "TK-2025-080", tableType: "protocol", annotator: "周静", submittedAt: "2025-03-17 15:30" },
 ];
+
+const REVIEW_PREFIX = { case: "CASE", literature: "LIT", protocol: "PROTO" };
 
 EXTRA_REVIEW_META.forEach((meta, i) => {
   REVIEW_TASKS.value.push({
@@ -1200,11 +1217,13 @@ EXTRA_REVIEW_META.forEach((meta, i) => {
     total: 6 + i,
     entries: [
       {
-        id: `${meta.tableType === "case" ? "CASE" : "LIT"}-${String(30 + i).padStart(3, "0")}`,
+        id: `${REVIEW_PREFIX[meta.tableType] || "LIT"}-${String(30 + i).padStart(3, "0")}`,
         annotator: meta.annotator,
         summary: meta.tableType === "case"
           ? `${28 + i} 岁 · ${["肾虚证", "肝肾阴虚证", "痰湿证"][i % 3]} · AMH ${(0.4 + i * 0.06).toFixed(2)}`
-          : `DOR ${["RCT", "队列", "横断面"][i % 3]} · 样本 ${40 + i * 12}`,
+          : meta.tableType === "protocol"
+            ? `${["指南", "专家共识", "临床路径"][i % 3]} · ${["补肾填精", "补肾疏肝", "健脾养血"][i % 3]}`
+            : `DOR ${["RCT", "队列", "横断面"][i % 3]} · 样本 ${40 + i * 12}`,
         status: "pending",
         diffs: [
           diff("AMH", `${(0.4 + i * 0.03).toFixed(2)} ng/mL`, `${(0.5 + i * 0.03).toFixed(2)} ng/mL`),
@@ -1213,9 +1232,14 @@ EXTRA_REVIEW_META.forEach((meta, i) => {
         ],
       },
       {
-        id: `${meta.tableType === "case" ? "CASE" : "LIT"}-${String(40 + i).padStart(3, "0")}`,
+        id: `${REVIEW_PREFIX[meta.tableType] || "LIT"}-${String(40 + i).padStart(3, "0")}`,
         annotator: meta.annotator,
-        summary: meta.tableType === "case" ? "复诊记录 · 症状改善" : "疗效指标补录",
+        summary:
+          meta.tableType === "case"
+            ? "复诊记录 · 症状改善"
+            : meta.tableType === "protocol"
+              ? "方案推荐意见补录"
+              : "疗效指标补录",
         status: "pending",
         diffs: [
           diff("FSH", `${(12 + i).toFixed(1)} IU/L`, `${(10 + i).toFixed(1)} IU/L`),
@@ -1234,9 +1258,18 @@ const selectedTask = computed(
   () => REVIEW_TASKS.value.find((task) => task.id === selectedTaskId.value) || null,
 );
 
-const REVIEW_KIND_COLORS = { literature: "#00796b", case: "#b06a00" };
+const REVIEW_KIND_COLORS = {
+  literature: "#00796b",
+  case: "#b06a00",
+  protocol: "#1565c0",
+};
 function reviewTaskColor(task) {
   return REVIEW_KIND_COLORS[task.tableType] || "var(--line)";
+}
+function reviewTaskBadge(task) {
+  if (task.tableType === "case") return "badge-warn";
+  if (task.tableType === "protocol") return "badge-protocol";
+  return "badge-teal";
 }
 const selectedReviewColor = computed(() =>
   selectedTask.value ? reviewTaskColor(selectedTask.value) : "var(--line)",
@@ -1310,19 +1343,28 @@ const currentOriginal = computed(() => {
   if (!currentEntry.value || !selectedTask.value) return null;
   return resolveOriginal({
     id: currentEntry.value.id,
-    kind: selectedTask.value.tableType === "case" ? "case" : "lit",
+    kind:
+      selectedTask.value.tableType === "case"
+        ? "case"
+        : selectedTask.value.tableType === "protocol"
+          ? "protocol"
+          : "lit",
     values: {},
     name: currentEntry.value.id,
   });
 });
 
 watch(selectedTask, (task) => {
-  currentEntryId.value = task?.entries?.[0]?.id || null;
+  currentEntryId.value = firstPendingEntry(task)?.id || null;
 });
+
+function firstPendingEntry(task) {
+  return task?.entries?.find((entry) => entry.status === "pending") || task?.entries?.[0] || null;
+}
 
 async function enterReview(task) {
   selectedTaskId.value = task.id;
-  currentEntryId.value = task.entries?.[0]?.id || null;
+  currentEntryId.value = firstPendingEntry(task)?.id || null;
   expandedEntryId.value = null;
   await nextTick();
   const el = document.querySelector(".task-card.active");
@@ -1347,16 +1389,53 @@ function toggleDiff(entryId) {
   expandedEntryId.value = expandedEntryId.value === entryId ? null : entryId;
 }
 
+/** 当前条目处理完后，自动跳到本任务下一条待复核；本任务处理完则跳到下一个任务 */
+function advanceReview(entry) {
+  const task = selectedTask.value;
+  if (task) {
+    const entries = task.entries;
+    const idx = entries.findIndex((item) => item.id === entry.id);
+    for (let step = 1; step <= entries.length; step += 1) {
+      const candidate = entries[(idx + step) % entries.length];
+      if (candidate.status === "pending") {
+        currentEntryId.value = candidate.id;
+        return true;
+      }
+    }
+  }
+  const list = REVIEW_TASKS.value;
+  const taskIdx = list.findIndex((item) => item.id === selectedTaskId.value);
+  for (let step = 1; step <= list.length; step += 1) {
+    const nextTask = list[(taskIdx + step) % list.length];
+    if (nextTask.entries.some((item) => item.status === "pending")) {
+      enterReview(nextTask);
+      return true;
+    }
+  }
+  return false;
+}
+
 function approveEntry(entry) {
   if (entry.status !== "pending") return;
   entry.status = "approved";
-  showToast(`${entry.id} 复核通过，变更已合入母版（mock）`);
+  const moved = advanceReview(entry);
+  showToast(
+    moved
+      ? `${entry.id} 复核通过，已跳到下一条（mock）`
+      : `${entry.id} 复核通过，本批已全部处理（mock）`,
+  );
 }
 
 function rejectEntry(entry) {
   if (entry.status !== "pending") return;
   entry.status = "rejected";
-  showToast(`${entry.id} 已驳回并退回标注员（mock）`, "error");
+  const moved = advanceReview(entry);
+  showToast(
+    moved
+      ? `${entry.id} 已驳回并跳到下一条（mock）`
+      : `${entry.id} 已驳回，本批已全部处理（mock）`,
+    "error",
+  );
 }
 
 /* ───────── 操作记录 ───────── */

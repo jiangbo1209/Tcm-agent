@@ -143,7 +143,9 @@
                 <span class="badge" :class="[currentItem.status === '已提交' ? 'badge-ok' : currentItem.status === '已暂存' ? 'badge-warn' : 'badge-muted']">
                   {{ currentItem.status }}
                 </span>
-                <span class="group-hint">按母版前 2 组渲染</span>
+                <span class="group-hint">
+                  {{ currentKind === "lit" ? "仅展示文献基本信息" : "按母版前 2 组渲染" }}
+                </span>
               </div>
             </header>
 
@@ -255,8 +257,8 @@
             <tr v-for="t in reworkTasks" :key="t.id">
               <td class="mono">{{ t.id }}</td>
               <td>
-                <span class="badge" :class="t.kind === 'lit' ? 'badge-lit' : 'badge-case'">
-                  {{ t.kind === "lit" ? "文献" : "病案" }}
+                <span class="badge" :class="kindBadge(t.kind)">
+                  {{ kindLabel(t.kind) }}
                 </span>
               </td>
               <td>{{ t.docIds.length }}</td>
@@ -343,7 +345,12 @@
 <script setup>
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { CASE_GROUPS, LIT_GROUPS, flattenGroups } from "../../constants/dorFields";
+import {
+  CASE_GROUPS,
+  LIT_BASIC_GROUPS,
+  PROTOCOL_GROUPS,
+  flattenGroups,
+} from "../../constants/dorFields";
 import { resolveOriginal } from "../../data/originals";
 import { etlStore } from "../../stores/etl";
 import { annotationStore } from "../../stores/annotation";
@@ -479,9 +486,20 @@ const selectedTask = computed(
   () => activeTasks.value.find((t) => t.id === selectedTaskId.value) || null,
 );
 
-const KIND_COLORS = { lit: "#00796b", case: "#b06a00" };
+const KIND_COLORS = { lit: "#00796b", case: "#b06a00", protocol: "#1565c0" };
 function taskColor(task) {
   return KIND_COLORS[task.kind] || "var(--line)";
+}
+const KIND_META = {
+  lit: { label: "文献", badge: "badge-lit" },
+  case: { label: "病案", badge: "badge-case" },
+  protocol: { label: "方案", badge: "badge-protocol" },
+};
+function kindLabel(kind) {
+  return KIND_META[kind]?.label || kind;
+}
+function kindBadge(kind) {
+  return KIND_META[kind]?.badge || "badge-lit";
 }
 const activeTaskColor = computed(() =>
   selectedTask.value ? taskColor(selectedTask.value) : "var(--line)",
@@ -595,7 +613,12 @@ const stagedCount = computed(
 );
 
 const visibleGroups = computed(() => {
-  const groups = currentKind.value === "case" ? CASE_GROUPS : LIT_GROUPS;
+  const groups =
+    currentKind.value === "case"
+      ? CASE_GROUPS
+      : currentKind.value === "protocol"
+        ? PROTOCOL_GROUPS
+        : LIT_BASIC_GROUPS;
   const flat = flattenGroups(groups);
   return groups.slice(0, 2).map((group) => ({
     label: group.label,

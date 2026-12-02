@@ -19,13 +19,6 @@
           </select>
         </div>
         <div class="filter-group">
-          <label>证型</label>
-          <select v-model="filterSyndrome" class="filter-select">
-            <option value="">全部</option>
-            <option v-for="opt in syndromeOptions" :key="opt" :value="opt">{{ opt }}</option>
-          </select>
-        </div>
-        <div class="filter-group">
           <label>状态</label>
           <select v-model="filterStatus" class="filter-select">
             <option value="">全部</option>
@@ -45,8 +38,7 @@
             <th class="col-author">作者</th>
             <th class="col-num">年份</th>
             <th class="col-type">研究类型</th>
-            <th class="col-syndrome">证型</th>
-            <th class="col-type">干预类型</th>
+            <th class="col-type">质量/偏倚</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>
@@ -59,11 +51,7 @@
             <td class="cell-author" :title="record.values.lit_2">{{ record.values.lit_2 || "—" }}</td>
             <td class="cell-num">{{ record.values.lit_3 || "—" }}</td>
             <td class="cell-type">{{ record.values.lit_4 || "—" }}</td>
-            <td>
-              <span v-if="record.values.lit_15" class="badge badge-syndrome">{{ record.values.lit_15 }}</span>
-              <span v-else class="text-muted">—</span>
-            </td>
-            <td class="cell-type">{{ record.values.lit_18 || "—" }}</td>
+            <td class="cell-type">{{ record.values.lit_5 || "—" }}</td>
             <td>
               <span class="conf" :class="confClass(record.confidence)">{{ formatPct(record.confidence) }}</span>
             </td>
@@ -75,7 +63,7 @@
             </td>
           </tr>
           <tr v-if="filteredRecords.length === 0">
-            <td colspan="10" class="empty-row">暂无文献记录</td>
+            <td colspan="9" class="empty-row">暂无文献记录</td>
           </tr>
         </tbody>
       </table>
@@ -173,11 +161,14 @@
 
           <section class="editor-pane editor-fields">
             <div class="pane-head">
-              <span class="pane-label">字段编辑</span>
-              <span class="pane-hint">{{ LIT_FIELD_COUNT }} 字段 · {{ LIT_GROUPS.length }} 分组</span>
+              <span class="pane-label">文献基本信息</span>
+              <span class="pane-hint">{{ LIT_BASIC_FIELD_COUNT }} 字段 · 普通文献不做深层抽取</span>
             </div>
             <div class="pane-scroll form-scroll">
-              <div v-for="group in LIT_GROUPS" :key="group.label" class="field-group">
+              <p class="basic-note">
+                普通文献仅保留题名、作者、年份、研究类型与质量评估；指南 / 共识 / 规范 / 路径请归类为「方案」，在方案库中查看完整抽取字段。
+              </p>
+              <div v-for="group in LIT_BASIC_GROUPS" :key="group.label" class="field-group">
                 <h3 class="group-title">
                   {{ group.label }}
                   <span class="group-count">{{ group.fields.length }}</span>
@@ -237,8 +228,8 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount , watch} from "vue";
 import {
-  LIT_GROUPS,
-  LIT_FIELD_COUNT,
+  LIT_BASIC_GROUPS,
+  LIT_BASIC_FIELD_COUNT,
   flattenGroups,
 } from "../../constants/dorFields";
 import { LIT_RECORDS, DOR_STATUS_META } from "../../data/dorMock";
@@ -251,7 +242,7 @@ const props = defineProps({
 
 const emit = defineEmits(["cancel", "saved"]);
 
-const fields = flattenGroups(LIT_GROUPS);
+const fields = flattenGroups(LIT_BASIC_GROUPS);
 
 function optionsOf(key) {
   const field = fields.find((f) => f.key === key);
@@ -259,7 +250,6 @@ function optionsOf(key) {
 }
 
 const studyTypeOptions = optionsOf("lit_4");
-const syndromeOptions = optionsOf("lit_15");
 
 const records = ref(
   LIT_RECORDS.map((r) => ({ ...r, values: { ...r.values } }))
@@ -267,17 +257,15 @@ const records = ref(
 
 const searchQuery = ref("");
 const filterType = ref("");
-const filterSyndrome = ref("");
 const filterStatus = ref("");
 
 const filteredRecords = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return records.value.filter((r) => {
     if (filterType.value && r.values.lit_4 !== filterType.value) return false;
-    if (filterSyndrome.value && r.values.lit_15 !== filterSyndrome.value) return false;
     if (filterStatus.value && r.status !== filterStatus.value) return false;
     if (!q) return true;
-    const haystack = [r.id, r.values.lit_1, r.values.lit_2, r.values.lit_19]
+    const haystack = [r.id, r.values.lit_1, r.values.lit_2, r.values.lit_5]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -545,6 +533,7 @@ onBeforeUnmount(() => {
 .source-empty { margin: 0; padding: 32px 0; text-align: center; font-size: 13px; color: #aaa; }
 
 .form-scroll { padding: 8px 20px 20px; }
+.basic-note { margin: 10px 0 0; padding: 9px 12px; border-radius: 8px; background: #f3f8f7; color: #52706b; font-size: 12px; line-height: 1.6; }
 .field-group { padding: 14px 0 4px; border-bottom: 1px dashed #ececec; }
 .field-group:last-child { border-bottom: none; }
 .group-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #00796b; margin: 0 0 10px; }

@@ -1,6 +1,8 @@
 // 编辑页左侧「原文」mock：模拟 PDF 抽取到的正文片段。
 // 真实系统中由 object storage 的 PDF 预览或 OCR 文本提供。
 
+import { protocolOriginal } from "./protocolMock";
+
 export const ORIGINALS = {
   "LIT-001": {
     kind: "文献",
@@ -190,6 +192,15 @@ export function resolveOriginal(doc) {
   if (!doc) return null;
   if (ORIGINALS[doc.id]) return ORIGINALS[doc.id];
   const v = doc.values || {};
+  if (doc.kind === "protocol") {
+    const original = protocolOriginal(doc);
+    return {
+      kind: "方案",
+      source: original.source || "方案库 · 原文摘录",
+      title: original.title,
+      body: original.body,
+    };
+  }
   if (doc.kind === "lit") {
     const title = v.lit_1 || doc.name || doc.id;
     return {

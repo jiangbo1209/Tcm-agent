@@ -23,7 +23,7 @@
 
 | 实体 | 状态 | 管理位置 | 实现程度 |
 |---|---|---|---|
-| ETL 文档 | `pending` / `extracting` / `failed` / `review` / `validated` / `graphed` / `ignored` | `stores/etl.js` | 已接入 |
+| ETL 文档 | `pending` / `extracting` / `failed` / `review` / `validated` / `confirmed` / `ignored` | `stores/etl.js` | 已接入 |
 | 上传队列项 | `pending` / `uploading` / `done` / `failed` | `DataSourceResourceView.vue` | 本地 mock |
 | 任务池 | `pending` / `active` / `paused` / `done` / `closed` | `AnnotationTasksView.vue` | 本地 mock |
 | 标注任务 | `assigned` / `drafting` / `submitted` / `approved` / `rework` | `stores/annotation.js` | 已接入 |
@@ -44,8 +44,8 @@
 | `extracting` | 抽取中 | LLM 正在解析文档 |
 | `failed` | 抽取失败 | 超时 / 版式 / 字段异常 |
 | `review` | 待校验 | 抽取完成，等待人工确认 |
-| `validated` | 待入图 | 校验通过，等待建图 |
-| `graphed` | 已完成 | 已入知识图谱 |
+| `validated` | 待确认 | 校验通过，等待确认可用 |
+| `confirmed` | 已确认 | 标注员完成标注、管理员复核通过，数据可用于检索与统计 |
 | `ignored` | 已忽略 | 不参与处理流程 |
 
 ### 2.2 状态流转图
@@ -59,10 +59,10 @@ stateDiagram-v2
     failed --> extracting: 重试
     review --> validated: 校验通过
     review --> pending: 退回重抽
-    validated --> graphed: 执行入图
+    validated --> confirmed: 确认可用
     validated --> review: 退回校验
-    graphed --> pending: 重新抽取
-    graphed --> review: 退回校验
+    confirmed --> pending: 重新抽取
+    confirmed --> review: 退回校验
     pending --> ignored: 忽略
     failed --> ignored: 忽略
     review --> ignored: 忽略
@@ -80,23 +80,34 @@ stateDiagram-v2
 | `extracting` | `failed` | 抽取失败 | 系统 | 当前 mock 未自动流转 |
 | `review` | `validated` | 校验通过 | 管理员 | `approve()`（当前 UI 未接入） |
 | `review` | `pending` | 退回重抽 | 管理员 | `reject()` / `setState(..., "pending")` |
-| `validated` | `graphed` | 执行入图 | 管理员 | `buildGraph()`（当前 UI 未接入） |
+| `validated` | `confirmed` | 确认可用 | 管理员 | `confirm()`（当前 UI 未接入） |
 | `validated` | `review` | 退回校验 | 管理员 | `backToReview()`（当前 UI 未接入） |
-| `graphed` | `pending` | 重新抽取 | 管理员 | `reextract()`（当前 UI 未接入） |
-| `graphed` | `review` | 退回校验 | 管理员 | `backToReview()`（当前 UI 未接入） |
+| `confirmed` | `pending` | 重新抽取 | 管理员 | `reextract()`（当前 UI 未接入） |
+| `confirmed` | `review` | 退回校验 | 管理员 | `backToReview()`（当前 UI 未接入） |
 | `pending` / `failed` / `review` | `ignored` | 忽略 | 管理员 | `ignore()`（当前 UI 未接入） |
 | 任意 | 删除 | 删除资源 | 管理员 | `etlStore.removeDocs()` |
 
 > 当前资源管理页实际接入的动作：抽取、取消抽取、删除、批量删除 / 设置 / 抽取 / 取消抽取。
-> 标注复核通过时，`annotationStore.approve()` 会把任务文档直接置为 `graphed`。
+> 标注复核通过时，`annotationStore.approve()` 会把任务文档直接置为 `confirmed`（已确认，数据可用）。
 
 ### 2.4 说明
 
-- `validated` 是完整业务状态，但当前原型没有单独「待入图」操作入口。
+- `validated` 是完整业务状态，表示已校验但尚未确认可用；当前原型没有单独的操作入口。
+- `confirmed` 是终态，表示标注员完成标注、管理员复核通过，数据已可用于检索与统计。
 - `uploaded` 是旧上传队列遗留值，不在 `ETL_STATES` 中，当前 UI 不使用。
 - ETL 文档状态通过 `tcm-dor-etl-doc-states-v1` 持久化。
 - 新增文档（`addDocs()`）仅存在于当前会话内存，刷新后文档列表回到 mock；状态映射键只覆盖 mock 中已有的文档 ID。
-- 初始 mock 状态分布：待抽取 8、抽取中 3、失败 5、待校验 16、已入图 6、已忽略 2。
+- 初始 mock 状态分布（48 份文档）：待抽取 11、抽取中 3、失败 6、待校验 18、已确认 8、已忽略 2。
+
+### 2.5 文档类型
+
+| `kind` | UI 文案 | 抽取范围 | 管理页面 |
+|---|---|---|---|
+| `lit` | 文献 | 普通文献仅抽取基本信息（5 字段） | 数据管理 · 文献库 |
+| `case` | 病案 | 病案母版 41 字段 | 数据管理 · 病案库 |
+| `protocol` | 方案 | 指南 / 共识 / 规范 / 路径，复用文献母版 65 字段并在详情页完整展示 | 数据管理 · 方案库 |
+
+资源管理的类型下拉、上传队列、批量设置、建池表类型均支持以上三种类型。
 
 ---
 
@@ -199,7 +210,7 @@ stateDiagram-v2
 | `assigned` | 待标注 | 已指派，尚未开始 |
 | `drafting` | 标注中 | 已暂存至少一条 |
 | `submitted` | 待复核 | 已提交，等待复核 |
-| `approved` | 已通过 | 复核通过，文档入图 |
+| `approved` | 已通过 | 复核通过，文档已确认可用 |
 | `rework` | 返工中 | 复核驳回，需修改 |
 
 ### 5.2 状态流转图
@@ -230,9 +241,9 @@ stateDiagram-v2
 
 ### 5.4 规则与约束
 
-- 同一任务内的文档必须属于同一类型（文献 / 病案）
+- 同一任务内的文档必须属于同一类型（文献 / 病案 / 方案）
 - `assigned`、`drafting`、`rework`、`submitted` 视为活跃状态，其文档不可被其他任务重复领取
-- `approve()` 会把任务内文档置为 `graphed`
+- `approve()` 会把任务内文档置为 `confirmed`
 - `reject()` 会记录 `rejectedAt`
 - 标注任务状态通过 `tcm-dor-annotation-tasks-v2` 持久化
 - 标注员工作台只展示 `assigned` / `drafting` 任务卡片；`rework` 在返工箱处理
@@ -243,8 +254,10 @@ stateDiagram-v2
 
 也就是说：
 
-- **设计链路**：复核通过 → `annotationStore.approve()` → 任务 `approved` + 文档 `graphed`
+- **设计链路**：复核通过 → `annotationStore.approve()` → 任务 `approved` + 文档 `confirmed`
 - **当前原型**：复核条目在页面内从 `pending` 变为 `approved` / `rejected`
+
+复核队列支持连续处理：点击「通过」或「驳回」后，自动跳到当前任务的下一条待复核条目；当前任务处理完后，自动跳到下一个有待复核条目的任务。
 
 后续接入真实复核时，将 `approveEntry()` / `rejectEntry()` 接到 store 即可。
 
@@ -362,7 +375,7 @@ flowchart LR
     H --> I[drafting]
     I --> J[submitted]
     J --> K{复核}
-    K -->|通过| L[任务 approved + 文档 graphed]
+    K -->|通过| L[任务 approved + 文档 confirmed]
     K -->|驳回| M[任务 rework]
     M --> J
 ```
@@ -373,7 +386,7 @@ flowchart LR
 2. 抽取成功后文档进入 `review`，才可被建池 / 指派；原型建池向导为便于演示，允许查看并勾选当前表类型下全部已上传文件
 3. 任务池指派后创建标注任务，任务为 `assigned`
 4. 标注员暂存 → `drafting`，提交 → `submitted`
-5. 复核通过 → `approved`，文档 `graphed`
+5. 复核通过 → `approved`，文档 `confirmed`（已确认）
 6. 复核驳回 → `rework`，重新提交 → `submitted`
 
 > 当前原型中第 5、6 步在管理员复核 UI 内为页面级 mock；store 侧已具备完整方法。
@@ -386,7 +399,7 @@ flowchart LR
 - 一个标注任务内的文档类型必须一致
 - `availableDocs()` 只返回 `review` 且未被活跃任务占用的文档
 - 活跃任务状态集合：`assigned`、`drafting`、`rework`、`submitted`
-- `approved` 任务的文档状态应为 `graphed`
+- `approved` 任务的文档状态应为 `confirmed`
 - 任务池 `remaining` 不得小于 0
 - 关闭任务池后余量退回待分配（mock）
 - 复核条目只有 `pending` 可被操作
@@ -402,7 +415,6 @@ flowchart LR
 | 对话历史 | `tcm-dor-chat-history-v1` | 是 |
 | ETL 文档状态 | `tcm-dor-etl-doc-states-v1` | 是 |
 | 标注任务 | `tcm-dor-annotation-tasks-v2` | 是 |
-| 基础配置 | `tcm-dor-etl-config-v1` | 是 |
 | 上传队列 | — | 否 |
 | 任务池 | — | 否 |
 | 复核条目 | — | 否 |
@@ -429,7 +441,9 @@ location.reload();
 | 标注工作台 | `src/views/annotator/WorkbenchView.vue` |
 | 任务领取 | `src/views/annotator/ClaimTasksView.vue` |
 | 用户账号 | `src/views/admin/UsersView.vue` |
-| 记录展示状态 | `src/data/dorMock.js` |
+| 文献库（基本信息） | `src/views/admin/LiteratureLibrary.vue` |
+| 方案库（完整字段详情） | `src/views/admin/ProtocolLibrary.vue` |
+| 记录展示状态 | `src/data/dorMock.js` / `src/data/protocolMock.js` |
 
 ---
 
@@ -438,7 +452,7 @@ location.reload();
 | 项目 | 当前状态 | 后续 |
 |---|---|---|
 | 管理员复核 → 标注任务 store | 页面级 mock | `approveEntry` / `rejectEntry` 接入 `annotationStore` |
-| `validated` 待入图 | 已定义未使用 | 增加「校验通过 / 入图」入口 |
+| `validated` 待确认 | 已定义未使用 | 增加「校验通过 / 确认可用」入口 |
 | 任务池余量归零 → `done` | 已实现：指派后 `remaining === 0` 自动完成 |
 | 建池选择范围 | 当前表类型下全部已上传文件 | 正式接入可限制为 `review` 状态 |
 | 上传失败 → `failed` | 已定义未触发 | 增加失败模拟 / 重试 |

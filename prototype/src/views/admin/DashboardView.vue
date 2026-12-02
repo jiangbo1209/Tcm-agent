@@ -83,7 +83,7 @@
 
 <script setup>
 const STATS = [
-  { label: "文献", value: 214, unit: "篇", hint: "64 字段母版 · 已抽取 87%", tone: "teal" },
+  { label: "文献", value: 214, unit: "篇", hint: "基础信息 5 字段 · 已抽取 87%", tone: "teal" },
   { label: "病案", value: 132, unit: "例", hint: "理法方药全链 · 待复核 7", tone: "teal" },
   { label: "标注员", value: 12, unit: "人", hint: "今日在线 7 人", tone: "teal" },
   { label: "待复核", value: 21, unit: "份", hint: "今日新增 5 份", tone: "amber" },

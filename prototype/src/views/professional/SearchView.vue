@@ -93,15 +93,15 @@
             <article v-for="item in results" :key="item.key" class="card result-card">
               <div class="result-main">
                 <div class="result-title-row">
-                  <span class="badge" :class="item.kind === 'lit' ? 'badge-teal' : 'badge-warn'">
-                    {{ item.kind === "lit" ? "文献" : "病案" }}
+                  <span class="badge" :class="kindBadge(item.kind)">
+                    {{ kindLabel(item.kind) }}
                   </span>
                   <span class="result-id">{{ item.id }}</span>
                   <h3 class="result-title">{{ item.title }}</h3>
                 </div>
                 <div class="result-meta">
                   <span>{{ item.subtitle }}</span>
-                  <span v-if="item.tagA">{{ item.kind === "lit" ? "研究类型" : "不孕类型" }}：{{ item.tagA }}</span>
+                  <span v-if="item.tagA">{{ tagALabel(item.kind) }}：{{ item.tagA }}</span>
                   <span v-if="item.tagB">证型：{{ item.tagB }}</span>
                   <span class="meta-muted">更新于 {{ item.updatedAt }}</span>
                 </div>
@@ -118,11 +118,21 @@
     </div>
 
     <div v-if="detail" class="drawer-mask" @click.self="detail = null">
-      <aside class="detail-drawer">
+      <aside
+        class="detail-drawer"
+        :class="{ resizing: drawerResizing }"
+        :style="{ width: drawerWidth + 'px' }"
+      >
+        <div
+          class="drawer-resizer"
+          title="拖动调整宽度，双击恢复默认"
+          @pointerdown.prevent="startDrawerResize"
+          @dblclick="resetDrawerWidth"
+        ></div>
         <header class="drawer-head">
           <div>
-            <span class="badge" :class="detail.kind === 'lit' ? 'badge-teal' : 'badge-warn'">
-              {{ detail.kind === "lit" ? "文献" : "病案" }}
+            <span class="badge" :class="kindBadge(detail.kind)">
+              {{ kindLabel(detail.kind) }}
             </span>
             <strong>{{ detail.id }}</strong>
           </div>
@@ -148,15 +158,36 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import { LIT_RECORDS, CASE_RECORDS } from "../../data/dorMock";
-import { LIT_GROUPS, CASE_GROUPS, flattenGroups } from "../../constants/dorFields";
+import { PROTOCOL_RECORDS } from "../../data/protocolMock";
+import {
+  LIT_BASIC_GROUPS,
+  CASE_GROUPS,
+  PROTOCOL_GROUPS,
+  flattenGroups,
+} from "../../constants/dorFields";
 
 const keyword = ref("");
 const searched = ref(false);
-const kinds = ref(["lit", "case"]);
+const kinds = ref(["lit", "case", "protocol"]);
 const filters = reactive({ studyType: "", syndrome: "", year: "" });
 const detail = ref(null);
+
+const KIND_META = {
+  lit: { label: "文献", cls: "badge-teal", tagA: "研究类型" },
+  case: { label: "病案", cls: "badge-warn", tagA: "不孕类型" },
+  protocol: { label: "方案", cls: "badge-protocol", tagA: "方案类型" },
+};
+function kindLabel(kind) {
+  return KIND_META[kind]?.label || kind;
+}
+function kindBadge(kind) {
+  return KIND_META[kind]?.cls || "badge-teal";
+}
+function tagALabel(kind) {
+  return KIND_META[kind]?.tagA || "类型";
+}
 
 function buildRecords() {
   const lit = LIT_RECORDS.map((r) => ({
@@ -181,7 +212,18 @@ function buildRecords() {
     updatedAt: r.updated_at || "—",
     values: r.values,
   }));
-  return [...lit, ...cs];
+  const protocols = PROTOCOL_RECORDS.map((r) => ({
+    key: `protocol-${r.id}`,
+    id: r.id,
+    kind: "protocol",
+    title: r.values.lit_1 || r.id,
+    subtitle: `${r.values.lit_2 || "未知机构"} · ${r.values.lit_3 || "—"}`,
+    tagA: r.values.lit_4 || "",
+    tagB: r.values.lit_15 || "",
+    updatedAt: r.updated_at || "—",
+    values: r.values,
+  }));
+  return [...lit, ...cs, ...protocols];
 }
 
 const allRecords = buildRecords();
@@ -228,6 +270,7 @@ const countBy = (predicate) => filterBase.value.filter(predicate).length;
 const kindOptions = computed(() => [
   { key: "lit", label: "文献", count: countBy((r) => r.kind === "lit") },
   { key: "case", label: "病案", count: countBy((r) => r.kind === "case") },
+  { key: "protocol", label: "方案", count: countBy((r) => r.kind === "protocol") },
 ]);
 
 const studyTypeOptions = computed(() => {
@@ -262,7 +305,7 @@ const yearOptions = computed(() => {
 
 const activeFilterCount = computed(
   () =>
-    (kinds.value.length === 2 ? 0 : 1) +
+    (kinds.value.length === 3 ? 0 : 1) +
     (filters.studyType ? 1 : 0) +
     (filters.syndrome ? 1 : 0) +
     (filters.year ? 1 : 0),
@@ -270,11 +313,40 @@ const activeFilterCount = computed(
 
 const detailGroups = computed(() => {
   if (!detail.value) return [];
-  return (detail.value.kind === "lit" ? LIT_GROUPS : CASE_GROUPS).map((group) => ({
+  const groups =
+    detail.value.kind === "protocol"
+      ? PROTOCOL_GROUPS
+      : detail.value.kind === "case"
+        ? CASE_GROUPS
+        : LIT_BASIC_GROUPS;
+  return groups.map((group) => ({
     label: group.label,
     fields: flattenGroups([group]),
   }));
 });
+
+/* ── 详情抽屉拖动缩放 ── */
+const drawerWidth = ref(560);
+const drawerResizing = ref(false);
+
+function startDrawerResize() {
+  drawerResizing.value = true;
+  window.addEventListener("pointermove", onDrawerResize);
+  window.addEventListener("pointerup", stopDrawerResize);
+}
+function onDrawerResize(e) {
+  const max = Math.max(520, window.innerWidth * 0.92);
+  drawerWidth.value = Math.min(max, Math.max(420, window.innerWidth - e.clientX));
+}
+function stopDrawerResize() {
+  drawerResizing.value = false;
+  window.removeEventListener("pointermove", onDrawerResize);
+  window.removeEventListener("pointerup", stopDrawerResize);
+}
+function resetDrawerWidth() {
+  drawerWidth.value = 560;
+}
+onBeforeUnmount(stopDrawerResize);
 
 function search() {
   searched.value = true;
@@ -294,7 +366,7 @@ function pickSingle(field, value) {
 }
 
 function clearFilters() {
-  kinds.value = ["lit", "case"];
+  kinds.value = ["lit", "case", "protocol"];
   filters.studyType = "";
   filters.syndrome = "";
   filters.year = "";
@@ -352,8 +424,12 @@ function clearFilters() {
 .hit-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .drawer-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 80; display: flex; justify-content: flex-end; }
-.detail-drawer { width: 560px; max-width: 92vw; height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15); }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.detail-drawer { position: relative; width: 560px; max-width: 92vw; height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15); }
+.detail-drawer.resizing { user-select: none; }
+.drawer-resizer { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; z-index: 3; }
+.drawer-resizer::after { content: ""; position: absolute; top: 50%; left: 3px; width: 3px; height: 46px; transform: translateY(-50%); border-radius: 3px; background: #cfdcda; transition: background 0.15s; }
+.drawer-resizer:hover::after, .detail-drawer.resizing .drawer-resizer::after { background: var(--teal, #00796b); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); }
 .drawer-head > div { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .drawer-close { border: none; background: transparent; font-size: 20px; color: var(--ink-400); cursor: pointer; }
 .drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; }

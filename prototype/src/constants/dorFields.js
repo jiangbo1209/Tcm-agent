@@ -825,6 +825,40 @@ export const CASE_GROUPS = [
 export const LIT_FIELD_COUNT = LIT_GROUPS.reduce((n, g) => n + g.fields.length, 0);
 export const CASE_FIELD_COUNT = CASE_GROUPS.reduce((n, g) => n + g.fields.length, 0);
 
+// 普通文献只抽取基本信息，不进入深层字段
+export const LIT_BASIC_GROUPS = LIT_GROUPS.slice(0, 1);
+export const LIT_BASIC_FIELD_COUNT = LIT_BASIC_GROUPS.reduce(
+  (n, g) => n + g.fields.length,
+  0,
+);
+
+// 方案库复用文献母版字段，仅替换第一组与关键字段的展示名称
+export const PROTOCOL_FIELD_LABELS = {
+  lit_1: "方案名称",
+  lit_2: "发布机构 / 起草人",
+  lit_3: "发布年份",
+  lit_4: "方案类型",
+  lit_5: "证据等级",
+};
+
+export const PROTOCOL_GROUP_LABELS = {
+  现代文献基本信息: "方案基本信息",
+};
+
+export const PROTOCOL_GROUPS = LIT_GROUPS.map((group) => ({
+  ...group,
+  label: PROTOCOL_GROUP_LABELS[group.label] || group.label,
+  fields: group.fields.map((field) => ({
+    ...field,
+    label: PROTOCOL_FIELD_LABELS[field.key] || field.label,
+  })),
+}));
+
+export const PROTOCOL_FIELD_COUNT = PROTOCOL_GROUPS.reduce(
+  (n, g) => n + g.fields.length,
+  0,
+);
+
 export function flattenGroups(groups) {
   return groups.flatMap((g) => g.fields.map((f) => ({ ...f, group: g.label })));
 }

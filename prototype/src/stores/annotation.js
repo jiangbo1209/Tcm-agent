@@ -4,7 +4,7 @@ import { etlStore } from "./etl";
 /**
  * 统一标注任务模型（原型）：
  * ETL review 文档 → 管理员建任务下发 → 标注员标注 → 提交 → 复核
- * 通过 → 文档 graphed；驳回 → 任务进入返工箱。
+ * 通过 → 文档 confirmed（已确认、数据可用）；驳回 → 任务进入返工箱。
  */
 
 const now = () => new Date().toISOString().slice(0, 16).replace("T", " ");
@@ -188,7 +188,7 @@ export const annotationStore = {
   approve(taskId) {
     const t = tasks.find((x) => x.id === taskId);
     if (!t) return;
-    etlStore.setState(t.docIds, "graphed", "标注复核通过并入图");
+    etlStore.setState(t.docIds, "confirmed", "标注复核通过，数据已确认");
     t.status = "approved";
     persist();
   },

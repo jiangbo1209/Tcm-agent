@@ -257,15 +257,7 @@ const NAV = {
   ],
   admin: [
     { key: "dashboard", to: "/admin", label: "平台总览", icon: "dashboard" },
-    {
-      key: "sources",
-      label: "数据源管理",
-      icon: "upload",
-      children: [
-        { to: "/admin/sources/resources", label: "资源管理" },
-        { to: "/admin/sources/settings", label: "基础配置" },
-      ],
-    },
+    { key: "sources", to: "/admin/sources/resources", label: "数据源管理", icon: "upload" },
     {
       key: "data",
       label: "数据管理",
@@ -273,6 +265,7 @@ const NAV = {
       children: [
         { to: "/admin/data?kind=literature", label: "文献库" },
         { to: "/admin/data?kind=case", label: "病案库" },
+        { to: "/admin/data?kind=protocol", label: "方案库" },
       ],
     },
     {
