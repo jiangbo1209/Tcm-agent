@@ -36,9 +36,9 @@
             <th class="col-id">ID</th>
             <th class="col-title">题名</th>
             <th class="col-author">作者</th>
-            <th class="col-num">年份</th>
+            <th class="col-num">发表年份</th>
             <th class="col-type">研究类型</th>
-            <th class="col-type">质量/偏倚</th>
+            <th class="col-type">质量/偏倚评估</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>
@@ -166,7 +166,7 @@
             </div>
             <div class="pane-scroll form-scroll">
               <p class="basic-note">
-                普通文献仅保留题名、作者、年份、研究类型与质量评估；指南 / 共识 / 规范 / 路径请归类为「方案」，在方案库中查看完整抽取字段。
+                普通文献仅保留题名、作者、发表年份、研究类型与质量/偏倚评估；指南 / 共识 / 规范 / 路径请归类为「方案」，在方案库中查看完整抽取字段。
               </p>
               <div v-for="group in LIT_BASIC_GROUPS" :key="group.label" class="field-group">
                 <h3 class="group-title">

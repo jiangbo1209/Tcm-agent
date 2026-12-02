@@ -6,13 +6,13 @@
           v-model="searchQuery"
           type="text"
           class="search-input"
-          placeholder="搜索主诉、证型或编号..."
+          placeholder="搜索主诉症状、证型名称或编号..."
         />
         <button v-if="searchQuery" class="btn-clear" @click="searchQuery = ''">清除</button>
       </div>
       <div class="filters">
         <div class="filter-group">
-          <label>证型</label>
+          <label>证型名称</label>
           <select v-model="filterSyndrome" class="filter-select">
             <option value="">全部</option>
             <option v-for="opt in syndromeOptions" :key="opt" :value="opt">{{ opt }}</option>
@@ -45,9 +45,9 @@
             <th class="col-num">AMH</th>
             <th class="col-num">FSH</th>
             <th class="col-num">AFC</th>
-            <th class="col-syndrome">证型</th>
-            <th class="col-plan">中医方案</th>
-            <th class="col-plan">西医方案</th>
+            <th class="col-syndrome">证型名称</th>
+            <th class="col-plan">中医</th>
+            <th class="col-plan">西医</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>

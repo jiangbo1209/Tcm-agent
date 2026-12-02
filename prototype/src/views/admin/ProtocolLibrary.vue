@@ -6,13 +6,13 @@
           v-model="searchQuery"
           type="text"
           class="search-input"
-          placeholder="搜索方案名称、发布机构或编号..."
+          placeholder="搜索题名、作者或编号..."
         />
         <button v-if="searchQuery" class="btn-clear" @click="searchQuery = ''">清除</button>
       </div>
       <div class="filters">
         <div class="filter-group">
-          <label>方案类型</label>
+          <label>研究类型</label>
           <select v-model="filterType" class="filter-select">
             <option value="">全部</option>
             <option v-for="opt in typeOptions" :key="opt" :value="opt">{{ opt }}</option>
@@ -34,11 +34,11 @@
         <thead>
           <tr>
             <th class="col-id">ID</th>
-            <th class="col-title">方案名称</th>
-            <th class="col-author">发布机构 / 起草人</th>
-            <th class="col-num">年份</th>
-            <th class="col-type">方案类型</th>
-            <th class="col-type">证据等级</th>
+            <th class="col-title">题名</th>
+            <th class="col-author">作者</th>
+            <th class="col-num">发表年份</th>
+            <th class="col-type">研究类型</th>
+            <th class="col-type">质量/偏倚评估</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>
@@ -161,12 +161,12 @@
 
           <section class="editor-pane editor-fields">
             <div class="pane-head">
-              <span class="pane-label">方案完整字段</span>
+              <span class="pane-label">字段编辑</span>
               <span class="pane-hint">{{ PROTOCOL_FIELD_COUNT }} 字段 · {{ PROTOCOL_GROUPS.length }} 分组</span>
             </div>
             <div class="pane-scroll form-scroll">
               <p class="basic-note">
-                方案库完整展示指南 / 共识 / 规范 / 路径的抽取字段，可直接编辑并保存；普通期刊文献请归类为「文献」，仅保留基本信息。
+                方案库按文献母版记录全部字段，字段名称、描述、必填标记与下拉选项均来自 Excel；普通文献仅记录「现代文献基本信息」。
               </p>
               <div v-for="group in PROTOCOL_GROUPS" :key="group.label" class="field-group">
                 <h3 class="group-title">

@@ -35,7 +35,7 @@
         </div>
 
         <div class="filter-group">
-          <h3>证型</h3>
+          <h3>证型名称</h3>
           <label v-for="opt in syndromeOptions" :key="opt.value" class="filter-option">
             <input
               type="checkbox"
@@ -102,7 +102,7 @@
                 <div class="result-meta">
                   <span>{{ item.subtitle }}</span>
                   <span v-if="item.tagA">{{ tagALabel(item.kind) }}：{{ item.tagA }}</span>
-                  <span v-if="item.tagB">证型：{{ item.tagB }}</span>
+                  <span v-if="item.tagB">证型名称：{{ item.tagB }}</span>
                   <span class="meta-muted">更新于 {{ item.updatedAt }}</span>
                 </div>
                 <p class="hit-line">
@@ -168,6 +168,12 @@ import {
   flattenGroups,
 } from "../../constants/dorFields";
 
+const LIT_BASIC_KEYS = new Set(flattenGroups(LIT_BASIC_GROUPS).map((f) => f.key));
+const FIELD_LABELS = Object.fromEntries(
+  [...flattenGroups(LIT_BASIC_GROUPS), ...flattenGroups(CASE_GROUPS), ...flattenGroups(PROTOCOL_GROUPS)]
+    .map((f) => [f.key, f.label]),
+);
+
 const keyword = ref("");
 const searched = ref(false);
 const kinds = ref(["lit", "case", "protocol"]);
@@ -177,7 +183,7 @@ const detail = ref(null);
 const KIND_META = {
   lit: { label: "文献", cls: "badge-teal", tagA: "研究类型" },
   case: { label: "病案", cls: "badge-warn", tagA: "不孕类型" },
-  protocol: { label: "方案", cls: "badge-protocol", tagA: "方案类型" },
+  protocol: { label: "方案", cls: "badge-protocol", tagA: "研究类型" },
 };
 function kindLabel(kind) {
   return KIND_META[kind]?.label || kind;
@@ -199,7 +205,9 @@ function buildRecords() {
     tagA: r.values.lit_4 || "",
     tagB: r.values.lit_15 || "",
     updatedAt: r.updated_at || "—",
-    values: r.values,
+    values: Object.fromEntries(
+      Object.entries(r.values).filter(([key]) => LIT_BASIC_KEYS.has(key)),
+    ),
   }));
   const cs = CASE_RECORDS.map((r) => ({
     key: `case-${r.id}`,
@@ -259,7 +267,9 @@ const results = computed(() =>
       });
       return {
         ...rec,
-        hitText: hit ? `${hit[0]}：${Array.isArray(hit[1]) ? hit[1].join("、") : hit[1]}`.slice(0, 90) : "标题/编号匹配",
+        hitText: hit
+          ? `${FIELD_LABELS[hit[0]] || hit[0]}：${Array.isArray(hit[1]) ? hit[1].join("、") : hit[1]}`.slice(0, 90)
+          : "标题/编号匹配",
       };
     }),
 );
@@ -275,7 +285,7 @@ const kindOptions = computed(() => [
 
 const studyTypeOptions = computed(() => {
   const map = new Map();
-  for (const rec of filterBase.value.filter((r) => r.kind === "lit")) {
+  for (const rec of filterBase.value.filter((r) => r.kind === "lit" || r.kind === "protocol")) {
     if (!rec.tagA) continue;
     map.set(rec.tagA, (map.get(rec.tagA) || 0) + 1);
   }

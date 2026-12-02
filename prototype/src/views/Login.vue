@@ -30,7 +30,7 @@
 
       <div class="login-foot">
         <span>原型说明：所有数据为本地 mock，不连接后端</span>
-        <span>字段依据《DOR 文献库母版》与方案抽取模板</span>
+        <span>字段依据《DOR 文献库母版（精简后）》，文献 / 病案 / 方案统一</span>
       </div>
     </div>
   </div>

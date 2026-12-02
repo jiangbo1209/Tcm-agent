@@ -1,5 +1,7 @@
 // AUTO-GENERATED from requirements/文献库母版（精简后）.xlsx
-// 文献库 65 列 / 病案库 41 列，分组与必填/下拉均与 Excel 一致
+// 文献库 65 列 / 病案库 41 列。
+// 字段名、描述、必填标记与下拉选项均直接来自 Excel，请勿手工修改。
+
 export const LIT_GROUPS = [
   {
     "label": "现代文献基本信息",
@@ -404,86 +406,86 @@ export const LIT_GROUPS = [
     "fields": [
       {
         "key": "lit_50",
-        "label": "促排卵相关",
-        "desc": "Gn用量",
-        "required": false
+        "label": "Gn用量",
+        "desc": "IU",
+        "required": true
       },
       {
         "key": "lit_51",
-        "label": "辅助生殖相关指标-51",
-        "desc": "Gn天数",
-        "required": false
+        "label": "Gn天数",
+        "desc": "天",
+        "required": true
       },
       {
         "key": "lit_52",
-        "label": "辅助生殖相关指标-52",
-        "desc": "获卵数",
-        "required": false
+        "label": "获卵数",
+        "desc": "个",
+        "required": true
       },
       {
         "key": "lit_53",
-        "label": "辅助生殖相关指标-53",
-        "desc": "MII卵数",
+        "label": "MII卵数",
+        "desc": "个",
         "required": false
       },
       {
         "key": "lit_54",
-        "label": "辅助生殖相关指标-54",
-        "desc": "成熟卵率",
+        "label": "成熟卵率",
+        "desc": "%",
         "required": false
       },
       {
         "key": "lit_55",
-        "label": "胚胎发育与移植",
-        "desc": "受精率",
+        "label": "受精率",
+        "desc": "%",
         "required": false
       },
       {
         "key": "lit_56",
-        "label": "辅助生殖相关指标-56",
-        "desc": "优质胚胎率",
-        "required": false
+        "label": "优质胚胎率",
+        "desc": "%",
+        "required": true
       },
       {
         "key": "lit_57",
-        "label": "辅助生殖相关指标-57",
-        "desc": "囊胚形成率",
+        "label": "囊胚形成率",
+        "desc": "%",
         "required": false
       },
       {
         "key": "lit_58",
-        "label": "辅助生殖相关指标-58",
-        "desc": "移植胚胎数",
+        "label": "移植胚胎数",
+        "desc": "个",
         "required": false
       },
       {
         "key": "lit_59",
-        "label": "辅助生殖相关指标-59",
-        "desc": "种植率",
-        "required": false
+        "label": "种植率",
+        "desc": "%",
+        "required": true
       },
       {
         "key": "lit_60",
-        "label": "妊娠结局相关",
-        "desc": "临床妊娠率(ART)",
-        "required": false
+        "label": "临床妊娠率(ART)",
+        "desc": "%",
+        "required": true
       },
       {
         "key": "lit_61",
-        "label": "辅助生殖相关指标-61",
-        "desc": "持续妊娠率(ART)",
+        "label": "持续妊娠率(ART)",
+        "desc": "%",
         "required": false
       },
       {
         "key": "lit_62",
-        "label": "辅助生殖相关指标-62",
-        "desc": "活产率(ART)",
-        "required": false
+        "label": "活产率(ART)",
+        "desc": "%",
+        "required": true
       },
       {
         "key": "lit_63",
-        "label": "辅助生殖相关指标-63",
-        "desc": "其他",
+        "label": "其他",
+        "desc": "",
         "required": false
       }
     ]
@@ -825,50 +827,18 @@ export const CASE_GROUPS = [
 export const LIT_FIELD_COUNT = LIT_GROUPS.reduce((n, g) => n + g.fields.length, 0);
 export const CASE_FIELD_COUNT = CASE_GROUPS.reduce((n, g) => n + g.fields.length, 0);
 
-// 普通文献只抽取基本信息，不进入深层字段
+// 普通文献只记录第一组「现代文献基本信息」
 export const LIT_BASIC_GROUPS = LIT_GROUPS.slice(0, 1);
 export const LIT_BASIC_FIELD_COUNT = LIT_BASIC_GROUPS.reduce(
   (n, g) => n + g.fields.length,
   0,
 );
 
-// 方案库复用文献母版字段，仅替换第一组与关键字段的展示名称
-export const PROTOCOL_FIELD_LABELS = {
-  lit_1: "方案名称",
-  lit_2: "发布机构 / 起草人",
-  lit_3: "发布年份",
-  lit_4: "方案类型",
-  lit_5: "证据等级",
-};
-
-export const PROTOCOL_GROUP_LABELS = {
-  现代文献基本信息: "方案基本信息",
-};
-
-export const PROTOCOL_TYPE_OPTIONS = [
-  "指南",
-  "专家共识",
-  "临床规范",
-  "临床路径",
-];
-
-// 母版中自动生成但无语义的空列，不在方案编辑页展示
-function isGeneratedLitField(field) {
-  return /^辅助生殖相关指标-\d+$/.test(field.label);
-}
-
+// 方案库记录文献母版的全部字段，字段定义与 LIT_GROUPS 完全一致
 export const PROTOCOL_GROUPS = LIT_GROUPS.map((group) => ({
   ...group,
-  label: PROTOCOL_GROUP_LABELS[group.label] || group.label,
-  fields: group.fields
-    .filter((field) => !isGeneratedLitField(field))
-    .map((field) => ({
-      ...field,
-      label: PROTOCOL_FIELD_LABELS[field.key] || field.label,
-      ...(field.key === "lit_4" ? { options: PROTOCOL_TYPE_OPTIONS } : {}),
-    })),
+  fields: group.fields.map((field) => ({ ...field })),
 }));
-
 export const PROTOCOL_FIELD_COUNT = PROTOCOL_GROUPS.reduce(
   (n, g) => n + g.fields.length,
   0,
