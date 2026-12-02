@@ -488,51 +488,111 @@ location.reload();
 - 0 文件目录不会出现在 Sankey 中
 - 若「指南共识」应归为文献，则文献为 17,127、方案为 22,211
 
-### 15.2 Mermaid Sankey
+### 15.2 Mermaid Sankey（英文标签 + 中文图例）
 
-文献只保留「现代文献基本信息」一个字段组；病案和方案的右侧数值当前为均分示例，接入真实分类统计后替换。
+Mermaid 当前版本的 Sankey CSV 解析器不支持中文节点名，中文会报：
 
-```mermaid
-sankey-beta
-
-临床试验/文献库,文献,17071
-病案库-1,病案,5882
-临床试验/指南共识,方案,56
-方案库-3,方案,13900
-方案库-3/2_共识,方案,30
-方案库-3/2_指南,方案,24
-方案库-3/2_规范,方案,15
-方案库-3/2_路径,方案,10
-方案库-1,方案,8179
-方案库-1/指南类/1_规范,方案,10
-方案库-1/指南类/1_路径,方案,1
-方案库-1/指南类/1_共识,方案,14
-方案库-1/指南类/1_指南,方案,28
-
-文献,现代文献基本信息,17071
-
-病案,患者基本资料,735.25
-病案,DOR相关指标,735.25
-病案,中医四诊资料,735.25
-病案,临床证型分布,735.25
-病案,治疗方案,735.25
-病案,治疗时序信息,735.25
-病案,临床结局,735.25
-病案,安全性结局,735.25
-
-方案,现代文献基本信息,2783.375
-方案,研究对象,2783.375
-方案,中医证型,2783.375
-方案,中医治疗方案,2783.375
-方案,西医治疗方案,2783.375
-方案,疗效指标,2783.375
-方案,辅助生殖相关指标,2783.375
-方案,安全性信息,2783.375
+```
+Expecting 'NEWLINE', 'EOF', 'COMMA', got 'NON_ESCAPED_TEXT'
 ```
 
-注意事项：
+因此下图使用英文标签，中文含义见下方图例。数值继续使用真实目录计数；字段组数值为均分示例。
 
-- 代码块使用兼容性更好的 `sankey-beta`；部分新版渲染器也支持简写 `sankey`，但若出现 Parse error，请保留 `sankey-beta`
+#### 15.2.1 左侧目录与中间类型
+
+| Mermaid 标签 | 中文含义 |
+|---|---|
+| `Clinical-Literature` | 临床试验/文献库 |
+| `Case-Library` | 病案库-1 |
+| `Clinical-Guidelines` | 临床试验/指南共识 |
+| `Protocol-Lib-3` | 方案库-3 |
+| `Protocol-3-Consensus` | 方案库-3/2_共识 |
+| `Protocol-3-Guideline` | 方案库-3/2_指南 |
+| `Protocol-3-Standard` | 方案库-3/2_规范 |
+| `Protocol-3-Pathway` | 方案库-3/2_路径 |
+| `Protocol-Lib-1` | 方案库-1 |
+| `Protocol-1-Standard` | 方案库-1/指南类/1_规范 |
+| `Protocol-1-Pathway` | 方案库-1/指南类/1_路径 |
+| `Protocol-1-Consensus` | 方案库-1/指南类/1_共识 |
+| `Protocol-1-Guideline` | 方案库-1/指南类/1_指南 |
+| `Literature` | 文献 |
+| `Case` | 病案 |
+| `Protocol` | 方案 |
+
+#### 15.2.2 右侧字段组
+
+| Mermaid 标签 | 中文含义 |
+|---|---|
+| `Modern-Article-Basic` | 现代文献基本信息 |
+| `Research-Object` | 研究对象 |
+| `TCM-Syndrome` | 中医证型 |
+| `TCM-Treatment` | 中医治疗方案 |
+| `Western-Treatment` | 西医治疗方案 |
+| `Efficacy-Outcomes` | 疗效指标 |
+| `ART-Indicators` | 辅助生殖相关指标 |
+| `Safety-Info` | 安全性信息 |
+| `Patient-Basic` | 患者基本资料 |
+| `DOR-Indicators` | DOR相关指标 |
+| `TCM-Four-Diagnoses` | 中医四诊资料 |
+| `Clinical-Syndrome-Distribution` | 临床证型分布 |
+| `Treatment-Plan` | 治疗方案 |
+| `Treatment-Timeline` | 治疗时序信息 |
+| `Clinical-Outcomes` | 临床结局 |
+| `Safety-Outcomes` | 安全性结局 |
+
+#### 15.2.3 Mermaid 代码
+
+```mermaid
+---
+config:
+  sankey:
+    showValues: true
+    width: 1600
+    height: 900
+    nodeAlignment: justify
+    linkColor: gradient
+---
+sankey
+
+Clinical-Literature,Literature,17071
+Case-Library,Case,5882
+Clinical-Guidelines,Protocol,56
+Protocol-Lib-3,Protocol,13900
+Protocol-3-Consensus,Protocol,30
+Protocol-3-Guideline,Protocol,24
+Protocol-3-Standard,Protocol,15
+Protocol-3-Pathway,Protocol,10
+Protocol-Lib-1,Protocol,8179
+Protocol-1-Standard,Protocol,10
+Protocol-1-Pathway,Protocol,1
+Protocol-1-Consensus,Protocol,14
+Protocol-1-Guideline,Protocol,28
+
+Literature,Modern-Article-Basic,17071
+
+Case,Patient-Basic,735.25
+Case,DOR-Indicators,735.25
+Case,TCM-Four-Diagnoses,735.25
+Case,Clinical-Syndrome-Distribution,735.25
+Case,Treatment-Plan,735.25
+Case,Treatment-Timeline,735.25
+Case,Clinical-Outcomes,735.25
+Case,Safety-Outcomes,735.25
+
+Protocol,Modern-Article-Basic,2783.375
+Protocol,Research-Object,2783.375
+Protocol,TCM-Syndrome,2783.375
+Protocol,TCM-Treatment,2783.375
+Protocol,Western-Treatment,2783.375
+Protocol,Efficacy-Outcomes,2783.375
+Protocol,ART-Indicators,2783.375
+Protocol,Safety-Info,2783.375
+```
+
+#### 15.2.4 说明
+
+- Mermaid Sankey 的 CSV 解析器目前不接受中文节点名，会报 `NON_ESCAPED_TEXT`；因此使用英文标签，图中语义由图例对应
+- 若需要图中直接显示中文，建议改用 ECharts、D3、Plotly 等 Sankey 实现，或生成 SVG/PNG 后嵌入 Markdown
 - Mermaid 不支持逐条连线单独设色，只能通过 `linkColor` 全局设置
 - 若一份文档同时属于多个字段组，需要先确定统计口径：
   - 文档覆盖数：同一文档可流入多个字段组，中间节点出入流不一定守恒
