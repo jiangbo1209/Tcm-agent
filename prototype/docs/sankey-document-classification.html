@@ -20,7 +20,7 @@
       font-family: "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
     }
     .page {
-      max-width: 1500px;
+      max-width: 1700px;
       margin: 0 auto;
       padding: 28px 32px 36px;
     }
@@ -47,8 +47,9 @@
     }
     #sankey {
       width: 100%;
-      height: 1000px;
+      height: 1300px;
     }
+    .note { padding: 0 24px 18px; color: var(--muted); font-size: 12px; }
     @media (max-width: 900px) {
       .page { padding: 16px; }
       #sankey { height: 720px; }
@@ -60,25 +61,30 @@
     <div class="card">
       <header>
         <h1>DOR 文档分类桑基图</h1>
-        <p>原始目录 → 文档类型 → 字段组 · 文献仅保留「现代文献基本信息」，病案/方案为 8 组示例均分；指南/规范/共识/路径分开标识</p>
+        <p>原始目录 → 文档类型 → 字段组 · 每个目录独立标识（不含 zydata）；文献仅保留「现代文献基本信息」</p>
       </header>
       <div id="sankey"></div>
+      <p class="note">0 文件目录：临床试验、方案库-1/指南类、方案库-1/指南类/review_candidate；zydata 根目录 1 个文件未归类。</p>
     </div>
   </div>
 
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script>
     const nodes = [
-      // 左侧：原始目录（指南/规范/共识/路径分开标识）
+      // 左侧：原始目录完整路径（不含 zydata）
+      { name: "临床试验/指南共识", color: "#9fb8d8" },
       { name: "临床试验/文献库", color: "#8fb8b1" },
-      { name: "病案库-1", color: "#d9a86c" },
       { name: "方案库-3", color: "#7fa8cc" },
+      { name: "方案库-3/2_共识", color: "#9dbfdc" },
+      { name: "方案库-3/2_指南", color: "#a9c8e1" },
+      { name: "方案库-3/2_规范", color: "#b5d1e6" },
+      { name: "方案库-3/2_路径", color: "#c1daeb" },
       { name: "方案库-1", color: "#749ec4" },
-      { name: "指南", color: "#9fb8d8" },
-      { name: "规范", color: "#b5d1e6" },
-      { name: "共识", color: "#8fb0d4" },
-      { name: "路径", color: "#c1daeb" },
-      { name: "指南共识", color: "#a9c8e1" },
+      { name: "方案库-1/指南类/1_规范", color: "#b5d1e6" },
+      { name: "方案库-1/指南类/1_路径", color: "#c1daeb" },
+      { name: "方案库-1/指南类/1_共识", color: "#9dbfdc" },
+      { name: "方案库-1/指南类/1_指南", color: "#a9c8e1" },
+      { name: "病案库-1", color: "#d9a86c" },
       // 中间：文档类型
       { name: "文献", color: "#00796b" },
       { name: "病案", color: "#b06a00" },
@@ -104,15 +110,19 @@
 
     const nodeIndex = Object.fromEntries(nodes.map((node, i) => [node.name, i]));
     const flows = [
+      ["临床试验/指南共识", "方案", 56],
       ["临床试验/文献库", "文献", 17071],
-      ["病案库-1", "病案", 5882],
       ["方案库-3", "方案", 13900],
+      ["方案库-3/2_共识", "方案", 30],
+      ["方案库-3/2_指南", "方案", 24],
+      ["方案库-3/2_规范", "方案", 15],
+      ["方案库-3/2_路径", "方案", 10],
       ["方案库-1", "方案", 8179],
-      ["指南", "方案", 52],
-      ["规范", "方案", 25],
-      ["共识", "方案", 44],
-      ["路径", "方案", 11],
-      ["指南共识", "方案", 56],
+      ["方案库-1/指南类/1_规范", "方案", 10],
+      ["方案库-1/指南类/1_路径", "方案", 1],
+      ["方案库-1/指南类/1_共识", "方案", 14],
+      ["方案库-1/指南类/1_指南", "方案", 28],
+      ["病案库-1", "病案", 5882],
       ["文献", "现代文献基本信息", 17071],
       ["病案", "患者基本资料", 735.25],
       ["病案", "DOR相关指标", 735.25],
@@ -155,12 +165,12 @@
       node: {
         label: nodes.map((node) => node.name),
         color: nodes.map((node) => node.color),
-        pad: 24,
+        pad: 26,
         thickness: 18,
         line: { color: "#ffffff", width: 0.5 },
         font: {
           family: "Noto Sans CJK SC, Source Han Sans SC, Microsoft YaHei, sans-serif",
-          size: 12,
+          size: 11,
           color: "#243532",
         },
       },
@@ -176,7 +186,7 @@
     const layout = {
       paper_bgcolor: "#ffffff",
       plot_bgcolor: "#ffffff",
-      margin: { l: 24, r: 24, t: 10, b: 24 },
+      margin: { l: 260, r: 30, t: 10, b: 24 },
       font: {
         family: "Noto Sans CJK SC, Source Han Sans SC, Microsoft YaHei, sans-serif",
         size: 12,
