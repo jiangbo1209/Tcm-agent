@@ -68,7 +68,7 @@
     </div>
   </div>
 
-  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-4.3.1.min.js"></script>
   <script>
     const nodes = [
       // 左侧：原始目录完整路径（不含 zydata）
@@ -167,6 +167,7 @@
         color: nodes.map((node) => node.color),
         pad: 26,
         thickness: 18,
+        sort: "input",
         line: { color: "#ffffff", width: 0.5 },
         font: {
           family: "Noto Sans CJK SC, Source Han Sans SC, Microsoft YaHei, sans-serif",
@@ -179,6 +180,7 @@
         target: link.map((item) => item.target),
         value: link.map((item) => item.value),
         color: link.map((item) => item.color),
+        sort: "input",
         hovertemplate: link.map((item) => item.hovertemplate),
       },
     }];
