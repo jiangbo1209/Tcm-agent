@@ -35,24 +35,22 @@
           <tr>
             <th class="col-id">ID</th>
             <th class="col-title">方案名称</th>
-            <th class="col-org">发布机构 / 起草人</th>
+            <th class="col-author">发布机构 / 起草人</th>
             <th class="col-num">年份</th>
             <th class="col-type">方案类型</th>
-            <th class="col-level">证据等级</th>
+            <th class="col-type">证据等级</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="record in pagedList" :key="record.id" class="row-clickable" @click="openDetail(record)">
+          <tr v-for="record in pagedList" :key="record.id" class="row-clickable" @click="openEditor(record)">
             <td class="cell-id">{{ record.id }}</td>
             <td class="cell-title" :title="record.values.lit_1">{{ record.values.lit_1 || "—" }}</td>
-            <td class="cell-org" :title="record.values.lit_2">{{ record.values.lit_2 || "—" }}</td>
+            <td class="cell-author" :title="record.values.lit_2">{{ record.values.lit_2 || "—" }}</td>
             <td class="cell-num">{{ record.values.lit_3 || "—" }}</td>
-            <td class="cell-type">
-              <span class="badge badge-type">{{ record.values.lit_4 || "—" }}</span>
-            </td>
+            <td class="cell-type">{{ record.values.lit_4 || "—" }}</td>
             <td class="cell-type">{{ record.values.lit_5 || "—" }}</td>
             <td>
               <span class="conf" :class="confClass(record.confidence)">{{ formatPct(record.confidence) }}</span>
@@ -61,7 +59,7 @@
               <span class="badge" :class="statusMeta(record.status).cls">{{ statusMeta(record.status).label }}</span>
             </td>
             <td class="cell-actions">
-              <button class="btn-sm btn-view" @click.stop="openDetail(record)">查看详情</button>
+              <button class="btn-sm btn-view" @click.stop="openEditor(record)">编辑</button>
             </td>
           </tr>
           <tr v-if="filteredRecords.length === 0">
@@ -70,96 +68,169 @@
         </tbody>
       </table>
     </div>
-
-    <div class="pager-bar">
-      <div class="page-size">
-        <span>每页</span>
-        <select v-model.number="pageSize" class="filter-select">
-          <option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }}</option>
-        </select>
-        <span>条</span>
+      <div class="pager-bar">
+        <div class="page-size">
+          <span>每页</span>
+          <select v-model.number="pageSize" class="filter-select">
+            <option v-for="n in PAGE_SIZES" :key="n" :value="n">{{ n }}</option>
+          </select>
+          <span>条</span>
+        </div>
+        <span class="page-info">第 {{ page }} / {{ pageCount }} 页 · 共 {{ filteredRecords.length }} 条</span>
+        <div class="pager-btns">
+          <button class="btn-sm" :disabled="page <= 1" @click="page--">上一页</button>
+          <button class="btn-sm" :disabled="page >= pageCount" @click="page++">下一页</button>
+        </div>
       </div>
-      <span class="page-info">第 {{ page }} / {{ pageCount }} 页 · 共 {{ filteredRecords.length }} 条</span>
-      <div class="pager-btns">
-        <button class="btn-sm" :disabled="page <= 1" @click="page--">上一页</button>
-        <button class="btn-sm" :disabled="page >= pageCount" @click="page++">下一页</button>
-      </div>
-    </div>
 
-    <!-- 方案详情：完整展示全部已抽取字段 -->
-    <transition name="detail-fade">
-      <div v-if="detailRecord" class="detail-overlay">
-        <header class="detail-top">
-          <div class="detail-top-main">
-            <span class="detail-id">{{ detailRecord.id }}</span>
-            <span class="badge" :class="statusMeta(detailRecord.status).cls">
-              {{ statusMeta(detailRecord.status).label }}
+
+    <!-- 原文 / 字段分栏编辑器 -->
+    <transition name="editor-fade">
+      <div v-if="editingRecord" class="editor-overlay">
+        <header class="editor-top">
+          <div class="editor-top-main">
+            <span class="editor-id">{{ editingRecord.id }}</span>
+            <span class="badge" :class="statusMeta(editingRecord.status).cls">
+              {{ statusMeta(editingRecord.status).label }}
             </span>
-            <span class="detail-meta">
+            <span class="editor-meta">
               置信度
-              <span class="conf" :class="confClass(detailRecord.confidence)">
-                {{ formatPct(detailRecord.confidence) }}
+              <span class="conf" :class="confClass(editingRecord.confidence)">
+                {{ formatPct(editingRecord.confidence) }}
               </span>
             </span>
-            <span class="detail-meta">更新于 {{ detailRecord.updated_at }}</span>
-            <span class="detail-meta">已抽取 {{ filledFieldCount }} / {{ PROTOCOL_FIELD_COUNT }} 字段</span>
+            <span class="editor-meta">更新于 {{ editingRecord.updated_at }}</span>
           </div>
-          <div class="detail-actions">
-            <button class="btn-sm" type="button" @click="prevRecord">上一条</button>
-            <button class="btn-sm" type="button" @click="nextRecord">下一条</button>
-            <button class="btn-ghost" type="button" @click="closeDetail">关闭</button>
+          <div class="editor-actions">
+            <button class="btn-cancel" type="button" @click="cancelEditor">取消</button>
+            <button class="btn-primary" type="button" @click="handleSave">保存</button>
           </div>
         </header>
 
-        <div class="detail-body">
-          <section class="detail-hero">
-            <div>
-              <span class="hero-eyebrow">方案库 · {{ detailRecord.values.lit_4 || "方案" }}</span>
-              <h1 class="hero-title">{{ detailRecord.values.lit_1 }}</h1>
+        <div
+          ref="editorBodyRef"
+          class="editor-body"
+          :class="{ 'list-collapsed': listCollapsed }"
+        >
+          <aside v-if="!listCollapsed" class="editor-list">
+            <div class="editor-list-head">
+              <span>记录列表</span>
+              <button class="list-toggle" type="button" title="收起列表" @click="listCollapsed = true">«</button>
             </div>
-            <div class="hero-meta">
-              <span><strong>发布机构</strong>{{ detailRecord.values.lit_2 || "—" }}</span>
-              <span><strong>发布年份</strong>{{ detailRecord.values.lit_3 || "—" }}</span>
-              <span><strong>方案类型</strong>{{ detailRecord.values.lit_4 || "—" }}</span>
-              <span><strong>证据等级</strong>{{ detailRecord.values.lit_5 || "—" }}</span>
+            <div class="editor-list-body">
+              <button
+                v-for="r in records"
+                :key="r.id"
+                class="editor-list-item"
+                :class="{ active: r.id === editingRecord.id }"
+                type="button"
+                @click="openEditor(r)"
+              >
+                <span class="mono editor-list-id">{{ r.id }}</span>
+                <span class="editor-list-title" :title="r.values.lit_1 || r.name">{{ r.values.lit_1 || r.name || r.id }}</span>
+              </button>
+            </div>
+          </aside>
+          <div v-else class="editor-list-rail">
+            <button type="button" title="展开列表" @click="listCollapsed = false">»</button>
+            <button type="button" title="上一条" @click="prevRecord">‹</button>
+            <button type="button" title="下一条" @click="nextRecord">›</button>
+          </div>
+
+
+          <section class="editor-pane editor-source" :style="sourceWidth ? { width: sourceWidth + '%' } : {}">
+            <div class="pane-head">
+              <span class="pane-label">原文</span>
+              <span v-if="original" class="pane-hint">{{ original.source }}</span>
+            </div>
+            <div class="pane-scroll">
+              <template v-if="original">
+                <p class="source-title">{{ original.title }}</p>
+                <pre class="source-body">{{ original.body }}</pre>
+              </template>
+              <p v-else class="source-empty">暂无原文</p>
             </div>
           </section>
 
-          <section
-            v-for="group in visibleGroups"
-            :key="group.label"
-            class="detail-card"
-          >
-            <div class="card-head">
-              <h2>{{ group.label }}</h2>
-              <span class="card-hint">{{ group.fields.length }} 个字段</span>
+          <div
+            class="editor-splitter"
+            :class="{ dragging: resizing }"
+            title="拖动调整宽度"
+            @pointerdown.prevent="startResize"
+          ></div>
+
+          <section class="editor-pane editor-fields">
+            <div class="pane-head">
+              <span class="pane-label">方案完整字段</span>
+              <span class="pane-hint">{{ PROTOCOL_FIELD_COUNT }} 字段 · {{ PROTOCOL_GROUPS.length }} 分组</span>
             </div>
-            <dl class="field-grid">
-              <div v-for="field in group.fields" :key="field.key" class="field-row">
-                <dt>{{ field.label }}</dt>
-                <dd>{{ valueOf(field.key) }}</dd>
+            <div class="pane-scroll form-scroll">
+              <p class="basic-note">
+                方案库完整展示指南 / 共识 / 规范 / 路径的抽取字段，可直接编辑并保存；普通期刊文献请归类为「文献」，仅保留基本信息。
+              </p>
+              <div v-for="group in PROTOCOL_GROUPS" :key="group.label" class="field-group">
+                <h3 class="group-title">
+                  {{ group.label }}
+                  <span class="group-count">{{ group.fields.length }}</span>
+                </h3>
+                <div class="field-grid">
+                  <div
+                    v-for="field in group.fields"
+                    :key="field.key"
+                    class="field-item"
+                    :class="{ 'field-item-wide': isMultiline(field) }"
+                  >
+                    <label class="field-label" :title="field.desc">
+                      {{ field.label }}<span v-if="field.required" class="required">*</span>
+                    </label>
+                    <select
+                      v-if="field.options"
+                      v-model="editValues[field.key]"
+                      class="field-control"
+                      :title="field.desc"
+                    >
+                      <option value="">— 请选择 —</option>
+                      <option v-for="opt in field.options" :key="opt" :value="opt">{{ opt }}</option>
+                    </select>
+                    <textarea
+                      v-else-if="isMultiline(field)"
+                      v-model="editValues[field.key]"
+                      rows="2"
+                      class="field-control"
+                      :placeholder="field.desc"
+                      :title="field.desc"
+                    ></textarea>
+                    <input
+                      v-else
+                      v-model="editValues[field.key]"
+                      type="text"
+                      class="field-control"
+                      :placeholder="field.desc"
+                      :title="field.desc"
+                    />
+                  </div>
+                </div>
               </div>
-            </dl>
-          </section>
-
-          <section v-if="detailOriginal" class="detail-card source-card">
-            <div class="card-head">
-              <h2>原文摘录</h2>
-              <span class="card-hint">{{ detailOriginal.source }}</span>
             </div>
-            <pre class="source-body">{{ detailOriginal.body }}</pre>
           </section>
         </div>
+
       </div>
+    </transition>
+
+    <!-- 全局提示 -->
+    <transition name="toast-fade">
+      <div v-if="toast.visible" class="toast" :class="'toast-' + toast.type">{{ toast.message }}</div>
     </transition>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount , watch} from "vue";
 import {
   PROTOCOL_GROUPS,
   PROTOCOL_FIELD_COUNT,
+  flattenGroups,
 } from "../../constants/dorFields";
 import { PROTOCOL_RECORDS, protocolOriginal } from "../../data/protocolMock";
 import { DOR_STATUS_META } from "../../data/dorMock";
@@ -169,23 +240,24 @@ const props = defineProps({
   initialRecordId: { type: String, default: "" },
 });
 
-const emit = defineEmits(["cancel"]);
+const emit = defineEmits(["cancel", "saved"]);
 
-const records = ref(PROTOCOL_RECORDS.map((r) => ({ ...r, values: { ...r.values } })));
+const fields = flattenGroups(PROTOCOL_GROUPS);
+
+function optionsOf(key) {
+  const field = fields.find((f) => f.key === key);
+  return field?.options || [];
+}
+
+const typeOptions = optionsOf("lit_4");
+
+const records = ref(
+  PROTOCOL_RECORDS.map((r) => ({ ...r, values: { ...r.values } }))
+);
+
 const searchQuery = ref("");
 const filterType = ref("");
 const filterStatus = ref("");
-const PAGE_SIZES = [10, 20, 50, 100];
-const page = ref(1);
-const pageSize = ref(10);
-
-const typeOptions = computed(() => {
-  const set = new Set();
-  for (const r of records.value) {
-    if (r.values.lit_4) set.add(r.values.lit_4);
-  }
-  return [...set];
-});
 
 const filteredRecords = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
@@ -201,17 +273,23 @@ const filteredRecords = computed(() => {
   });
 });
 
+const PAGE_SIZES = [10, 20, 50, 100];
+const page = ref(1);
+const pageSize = ref(10);
+
 const pageCount = computed(() =>
-  Math.max(1, Math.ceil(filteredRecords.value.length / pageSize.value)),
+  Math.max(1, Math.ceil(filteredRecords.value.length / pageSize.value))
 );
+
 const pagedList = computed(() => {
   const start = (page.value - 1) * pageSize.value;
   return filteredRecords.value.slice(start, start + pageSize.value);
 });
 
-watch([filterType, filterStatus, searchQuery, pageSize], () => {
+watch([filterType, pageSize], () => {
   page.value = 1;
 });
+
 watch(pageCount, (n) => {
   if (page.value > n) page.value = n;
 });
@@ -219,11 +297,13 @@ watch(pageCount, (n) => {
 function statusMeta(status) {
   return DOR_STATUS_META[status] || { label: status || "—", cls: "badge-default" };
 }
+
 function formatPct(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return "—";
   return Math.round(num * 100) + "%";
 }
+
 function confClass(value) {
   const num = Number(value);
   if (!Number.isFinite(num)) return "conf-low";
@@ -232,81 +312,143 @@ function confClass(value) {
   return "conf-low";
 }
 
-const detailRecord = ref(null);
-const visibleGroups = computed(() => {
-  if (!detailRecord.value) return [];
-  return PROTOCOL_GROUPS.map((group) => ({
-    label: group.label,
-    fields: group.fields.filter((field) => hasValue(detailRecord.value.values[field.key])),
-  })).filter((group) => group.fields.length > 0);
-});
-const filledFieldCount = computed(() => {
-  if (!detailRecord.value) return 0;
-  return PROTOCOL_GROUPS.reduce(
-    (n, group) =>
-      n + group.fields.filter((field) => hasValue(detailRecord.value.values[field.key])).length,
-    0,
-  );
-});
-const detailOriginal = computed(() =>
-  detailRecord.value ? protocolOriginal(detailRecord.value) : null,
+function isMultiline(field) {
+  const desc = field.desc || "";
+  if (field.label.length > 9) return true;
+  return /描述|简述|药名|方剂|穴位|主症|主诉|诊断|治则|组成|操作|方案|标准|依据|指标|不良|评估|原则|排除|纳入|剂量|频次|阈值/.test(desc);
+}
+
+/* ───────── 提示 toast ───────── */
+const toast = ref({ visible: false, message: "", type: "success" });
+let toastTimer = null;
+function showToast(message, type = "success") {
+  toast.value = { visible: true, message, type };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.value.visible = false;
+  }, 3000);
+}
+
+/* ───────── 分栏编辑器 ───────── */
+const editingRecord = ref(null);
+const editValues = ref({});
+
+const original = computed(() =>
+  editingRecord.value ? protocolOriginal(editingRecord.value) : null
 );
 
-function hasValue(value) {
-  return value !== undefined && value !== null && String(value).trim() !== "";
-}
-function valueOf(key) {
-  const value = detailRecord.value?.values?.[key];
-  if (Array.isArray(value)) return value.join("、");
-  return hasValue(value) ? value : "—";
+function prevRecord() {
+  if (!editingRecord.value) return;
+  const list = records.value;
+  const idx = list.findIndex((r) => r.id === editingRecord.value.id);
+  const prev = list[(idx - 1 + list.length) % list.length];
+  if (prev) openEditor(prev);
 }
 
-function openDetail(record) {
-  detailRecord.value = record;
+function nextRecord() {
+  if (!editingRecord.value) return;
+  const list = records.value;
+  const idx = list.findIndex((r) => r.id === editingRecord.value.id);
+  const next = list[(idx + 1) % list.length];
+  if (next) openEditor(next);
 }
-function closeDetail() {
-  detailRecord.value = null;
+
+function openEditor(record) {
+  editingRecord.value = record;
+  const next = {};
+  fields.forEach((f) => {
+    next[f.key] = record.values[f.key] ?? "";
+  });
+  editValues.value = next;
+}
+
+const sourceWidth = ref(null);
+const listCollapsed = ref(false);
+watch(listCollapsed, () => {
+  sourceWidth.value = null;
+});
+const resizing = ref(false);
+const editorBodyRef = ref(null);
+
+function startResize() {
+  resizing.value = true;
+  window.addEventListener("pointermove", onResizeMove);
+  window.addEventListener("pointerup", stopResize);
+}
+
+function onResizeMove(e) {
+  if (!resizing.value || !editorBodyRef.value) return;
+  const rect = editorBodyRef.value.getBoundingClientRect();
+  if (!rect.width) return;
+  const pct = ((e.clientX - rect.left) / rect.width) * 100;
+  sourceWidth.value = Math.min(80, Math.max(20, pct));
+}
+
+function stopResize() {
+  resizing.value = false;
+  window.removeEventListener("pointermove", onResizeMove);
+  window.removeEventListener("pointerup", stopResize);
+}
+
+function cancelEditor() {
+  editingRecord.value = null;
+  editValues.value = {};
   emit("cancel");
 }
-function stepRecord(delta) {
-  if (!detailRecord.value) return;
-  const list = filteredRecords.value.length ? filteredRecords.value : records.value;
-  const idx = list.findIndex((r) => r.id === detailRecord.value.id);
-  const next = list[(idx + delta + list.length) % list.length];
-  if (next) detailRecord.value = next;
+
+function closeEditor() {
+  editingRecord.value = null;
+  editValues.value = {};
 }
-function prevRecord() {
-  stepRecord(-1);
+
+function nowText() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-function nextRecord() {
-  stepRecord(1);
+
+function handleSave() {
+  const target = records.value.find((r) => r.id === editingRecord.value?.id);
+  if (target) {
+    target.values = { ...editValues.value };
+    target.updated_at = nowText();
+  }
+  showToast("已保存");
+  closeEditor();
+  emit("saved");
 }
 
 function handleKeydown(e) {
-  if (!detailRecord.value) return;
-  if (e.key === "Escape") closeDetail();
-  if (e.key === "ArrowLeft") prevRecord();
-  if (e.key === "ArrowRight") nextRecord();
+  if (e.key === "Escape" && editingRecord.value) cancelEditor();
 }
 
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
   if (props.initialRecordId) {
     const target = records.value.find((r) => r.id === props.initialRecordId);
-    if (target) openDetail(target);
+    if (target) openEditor(target);
   }
 });
+
 onBeforeUnmount(() => {
+  clearTimeout(toastTimer);
   window.removeEventListener("keydown", handleKeydown);
-});
+ stopResize(); });
 </script>
 
 <style scoped>
 .admin-page { width: 100%; padding: 24px 32px; }
 .admin-page.is-embedded { padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
+.admin-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.header-text h1 { font-size: 22px; font-weight: 600; color: #1a1a2e; margin: 0 0 4px; }
+.header-sub { margin: 0; font-size: 12px; color: #888; }
+
+.btn-primary { padding: 8px 18px; border: none; border-radius: 6px; background: #00796b; color: #fff; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background 0.15s; }
+.btn-primary:hover { background: #00695c; }
+
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; flex-shrink: 0; margin-bottom: 14px; }
-.search-bar { display: flex; gap: 8px; flex: 1; max-width: 380px; }
+.search-bar { display: flex; gap: 8px; flex: 1; max-width: 360px; }
 .search-input { flex: 1; padding: 8px 12px; border: 1px solid #d0d0d0; border-radius: 6px; font-size: 13px; outline: none; transition: border-color 0.2s; }
 .search-input:focus { border-color: #00796b; }
 .btn-clear { padding: 8px 12px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff; font-size: 13px; color: #666; cursor: pointer; }
@@ -327,21 +469,23 @@ onBeforeUnmount(() => {
 .row-clickable { cursor: pointer; transition: background 0.15s; }
 .row-clickable:hover { background: #f0f7f6; }
 
-.col-id { width: 100px; }
-.col-title { min-width: 320px; }
-.col-org { min-width: 180px; }
+.col-id { width: 90px; }
+.col-title { min-width: 300px; }
+.col-author { min-width: 120px; }
 .col-num { width: 64px; }
-.col-type { min-width: 100px; }
-.col-level { min-width: 110px; }
-.col-conf { width: 82px; }
+.col-type { min-width: 110px; }
+.col-syndrome { min-width: 100px; }
+.col-conf { width: 80px; }
 .col-status { width: 90px; }
-.col-actions { width: 104px; }
+.col-actions { width: 76px; }
+
 .cell-id { color: #888; font-size: 12px; white-space: nowrap; }
-.cell-title { max-width: 480px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1a1a2e; }
-.cell-org { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #666; }
+.cell-title { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1a1a2e; }
+.cell-author { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #666; }
 .cell-num { white-space: nowrap; }
 .cell-type { white-space: nowrap; }
 .cell-actions { white-space: nowrap; }
+.text-muted { color: #bbb; }
 .empty-row { text-align: center; color: #999; padding: 48px 12px !important; }
 
 .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; }
@@ -349,7 +493,8 @@ onBeforeUnmount(() => {
 .badge-review { background: #fff8e1; color: #f57f17; }
 .badge-failed { background: #ffebee; color: #c62828; }
 .badge-default { background: #f5f5f5; color: #666; }
-.badge-type { background: #e3f2fd; color: #1565c0; }
+.badge-syndrome { background: #e0f2f1; color: #00695c; }
+
 .conf { font-size: 12px; font-weight: 600; }
 .conf-high { color: #2e7d32; }
 .conf-mid { color: #ef6c00; }
@@ -358,46 +503,98 @@ onBeforeUnmount(() => {
 .btn-sm { padding: 3px 10px; border: 1px solid #d0d0d0; border-radius: 4px; font-size: 12px; background: #fff; cursor: pointer; }
 .btn-view { color: #00796b; border-color: #b2dfdb; }
 .btn-view:hover { background: #e0f2f1; }
-.btn-ghost { padding: 5px 14px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff; font-size: 12px; color: #666; cursor: pointer; }
-.btn-ghost:hover { background: #f5f5f5; }
 
+/* ───────── 全屏分栏编辑器 ───────── */
+.editor-overlay { position: fixed; inset: 0; z-index: 100; background: #fff; display: flex; flex-direction: column; }
+.editor-top { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #e8e8e8; background: #fafafa; flex-shrink: 0; }
+.editor-top-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.editor-id { font-size: 14px; font-weight: 600; color: #1a1a2e; }
+.editor-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #888; }
+.editor-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.editor-actions .btn-primary { padding: 7px 18px; }
+.editor-actions .btn-cancel { padding: 7px 16px; }
+
+.editor-body { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 12px; background: #f7f9f9; }
+.editor-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.editor-source { flex: 0 0 auto; width: calc((100% - 37px) * 0.4); background: #fafafa; min-width: 0; border: 1px solid #e8e8e8; border-radius: 10px; overflow: hidden; }
+.editor-body.list-collapsed .editor-source { width: calc((100% - 63px) * 0.6); }
+.editor-splitter { flex: 0 0 7px; cursor: col-resize; background: #f0f2f2; border-left: 1px solid #e8e8e8; border-right: 1px solid #e8e8e8; position: relative; touch-action: none; transition: background 0.15s; }
+.editor-splitter::after { content: ""; position: absolute; top: 50%; left: 50%; width: 3px; height: 34px; transform: translate(-50%, -50%); border-radius: 3px; background: #c9d6d4; }
+.editor-splitter:hover, .editor-splitter.dragging { background: var(--teal-soft, #e0f2f1); }
+.editor-splitter:hover::after, .editor-splitter.dragging::after { background: var(--teal, #00796b); }
+.editor-fields { flex: 1 1 0; min-width: 0; border: 1px solid #e8e8e8; border-radius: 10px; overflow: hidden; background: #fff; }
+.pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 16px; border-bottom: 1px solid #ececec; flex-shrink: 0; }
+.pane-label { font-size: 12px; font-weight: 600; color: #00796b; letter-spacing: 0.5px; }
+.pane-hint { font-size: 11px; color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-scroll { flex: 1; overflow-y: auto; padding: 16px; }
+
+.source-title { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #1a1a2e; line-height: 1.5; }
+.source-body { margin: 0; font-family: inherit; font-size: 13px; line-height: 1.8; color: #444; white-space: pre-wrap; word-break: break-word; }
+.source-empty { margin: 0; padding: 32px 0; text-align: center; font-size: 13px; color: #aaa; }
+
+.form-scroll { padding: 8px 20px 20px; }
+.basic-note { margin: 10px 0 0; padding: 9px 12px; border-radius: 8px; background: #f3f8f7; color: #52706b; font-size: 12px; line-height: 1.6; }
+.field-group { padding: 14px 0 4px; border-bottom: 1px dashed #ececec; }
+.field-group:last-child { border-bottom: none; }
+.group-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #00796b; margin: 0 0 10px; }
+.group-title::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: #00796b; }
+.group-count { font-size: 11px; font-weight: 400; color: #999; background: #f0f0f0; border-radius: 8px; padding: 0 6px; }
+
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.field-item { min-width: 0; }
+.field-item-wide { grid-column: 1 / -1; }
+.field-label { display: block; font-size: 12px; font-weight: 500; color: #666; margin-bottom: 4px; }
+.required { color: #e53935; margin-left: 2px; }
+.field-control {
+  width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid #d0d0d0; border-radius: 6px;
+  font-size: 13px; font-family: inherit; color: #333; background: #fff; outline: none; transition: border-color 0.15s;
+}
+.field-control:focus { border-color: #00796b; }
+textarea.field-control { resize: vertical; min-height: 52px; line-height: 1.4; }
+
+.editor-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #e8e8e8; background: #fafafa; flex-shrink: 0; }
+.btn-cancel { padding: 8px 20px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff; font-size: 13px; color: #666; cursor: pointer; }
+.btn-cancel:hover { background: #f0f0f0; }
+
+/* 编辑器过渡 */
+.editor-fade-enter-active, .editor-fade-leave-active { transition: opacity 0.2s ease; }
+.editor-fade-enter-from, .editor-fade-leave-to { opacity: 0; }
+
+@media (max-width: 960px) {
+  .editor-body { flex-direction: column; }
+  .editor-splitter { display: none; }
+  .editor-source { height: 40%; }
+  .editor-source { border-bottom: 1px solid #e8e8e8; }
+}
+
+/* toast */
+.toast { position: fixed; top: 24px; right: 24px; z-index: 2000; padding: 12px 18px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); max-width: 420px; }
+.toast-success { background: #00796b; color: #fff; }
+.toast-error { background: #c62828; color: #fff; }
+.toast-fade-enter-active, .toast-fade-leave-active { transition: opacity 0.25s ease, transform 0.25s ease; }
+.toast-fade-enter-from, .toast-fade-leave-to { opacity: 0; transform: translateY(-8px); }
+
+/* ── 分页 ── */
 .pager-bar { display: flex; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; flex-shrink: 0; }
-.page-size { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
-.page-info { font-size: 12px; color: #888; margin-left: auto; }
+.page-size { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }
+.page-size .filter-select { padding: 4px 8px; }
+.page-info { font-size: 12px; color: #9ca3af; margin-left: auto; }
 .pager-btns { display: flex; gap: 8px; }
 .pager-btns .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* ───────── 方案详情页 ───────── */
-.detail-overlay { position: fixed; inset: 0; z-index: 100; background: #f6f8f8; display: flex; flex-direction: column; }
-.detail-top { flex-shrink: 0; height: 58px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #fff; border-bottom: 1px solid #e8e8e8; }
-.detail-top-main { display: flex; align-items: center; gap: 12px; min-width: 0; flex-wrap: wrap; }
-.detail-id { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: #888; }
-.detail-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #777; }
-.detail-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-
-.detail-body { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 32px 40px; }
-.detail-hero { background: #fff; border: 1px solid #e6eceb; border-radius: 12px; padding: 22px 24px; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
-.hero-eyebrow { font-size: 12px; color: #00796b; font-weight: 600; letter-spacing: 0.02em; }
-.hero-title { margin: 8px 0 0; font-size: 22px; line-height: 1.45; color: #172b28; max-width: 860px; }
-.hero-meta { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 10px 26px; align-content: center; font-size: 12px; color: #4b5f5b; }
-.hero-meta span { display: flex; flex-direction: column; gap: 2px; }
-.hero-meta strong { font-size: 11px; color: #8a9a96; font-weight: 500; }
-
-.detail-card { background: #fff; border: 1px solid #e6eceb; border-radius: 12px; padding: 18px 22px; margin-bottom: 14px; }
-.card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.card-head h2 { margin: 0; font-size: 15px; color: #1f3b36; }
-.card-hint { font-size: 11px; color: #8a9a96; }
-.source-body { margin: 0; padding: 14px 16px; border-radius: 8px; background: #f7faf9; color: #344a46; font-size: 12px; line-height: 1.8; white-space: pre-wrap; font-family: inherit; }
-.field-grid { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
-.field-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px dashed #eef2f1; align-items: start; }
-.field-row:last-child { border-bottom: none; }
-.field-row dt { color: #7b8c88; font-size: 12px; }
-.field-row dd { margin: 0; color: #263b37; font-size: 12.5px; line-height: 1.65; word-break: break-word; white-space: pre-wrap; }
-
-.detail-fade-enter-active, .detail-fade-leave-active { transition: opacity 0.18s ease; }
-.detail-fade-enter-from, .detail-fade-leave-to { opacity: 0; }
-
-@media (max-width: 1100px) {
-  .field-grid { grid-template-columns: 1fr; }
-}
+/* ── 三栏编辑：记录列表 / 原文 / 字段 ── */
+.editor-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.editor-list { flex: 0 0 auto; width: calc((100% - 37px) * 0.2); min-width: 0; display: flex; flex-direction: column; border: 1px solid #e8e8e8; border-radius: 10px; background: #fff; overflow: hidden; }
+.editor-list-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #e8e8e8; font-size: 12px; font-weight: 600; color: #666; }
+.list-toggle { border: none; background: transparent; color: #8a9695; cursor: pointer; font-size: 16px; line-height: 1; }
+.list-toggle:hover { color: #00796b; }
+.editor-list-body { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+.editor-list-item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; }
+.editor-list-item:hover { background: #f0f7f6; }
+.editor-list-item.active { background: #fff; border-color: #b2dfdb; }
+.editor-list-id { font-size: 10px; color: #999; font-family: ui-monospace, Consolas, monospace; }
+.editor-list-title { font-size: 11px; color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-list-rail { flex: 0 0 26px; width: 26px; border: 1px solid #e8e8e8; border-radius: 10px; background: #fafbfb; display: flex; flex-direction: column; overflow: hidden; }
+.editor-list-rail button { border: none; background: transparent; color: #8a9695; cursor: pointer; font-size: 14px; padding: 8px 0; }
+.editor-list-rail button:hover { color: #00796b; background: #f0f7f6; }
 </style>

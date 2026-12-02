@@ -845,13 +845,28 @@ export const PROTOCOL_GROUP_LABELS = {
   现代文献基本信息: "方案基本信息",
 };
 
+export const PROTOCOL_TYPE_OPTIONS = [
+  "指南",
+  "专家共识",
+  "临床规范",
+  "临床路径",
+];
+
+// 母版中自动生成但无语义的空列，不在方案编辑页展示
+function isGeneratedLitField(field) {
+  return /^辅助生殖相关指标-\d+$/.test(field.label);
+}
+
 export const PROTOCOL_GROUPS = LIT_GROUPS.map((group) => ({
   ...group,
   label: PROTOCOL_GROUP_LABELS[group.label] || group.label,
-  fields: group.fields.map((field) => ({
-    ...field,
-    label: PROTOCOL_FIELD_LABELS[field.key] || field.label,
-  })),
+  fields: group.fields
+    .filter((field) => !isGeneratedLitField(field))
+    .map((field) => ({
+      ...field,
+      label: PROTOCOL_FIELD_LABELS[field.key] || field.label,
+      ...(field.key === "lit_4" ? { options: PROTOCOL_TYPE_OPTIONS } : {}),
+    })),
 }));
 
 export const PROTOCOL_FIELD_COUNT = PROTOCOL_GROUPS.reduce(

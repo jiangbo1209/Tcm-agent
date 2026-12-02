@@ -105,7 +105,7 @@ stateDiagram-v2
 |---|---|---|---|
 | `lit` | 文献 | 普通文献仅抽取基本信息（5 字段） | 数据管理 · 文献库 |
 | `case` | 病案 | 病案母版 41 字段 | 数据管理 · 病案库 |
-| `protocol` | 方案 | 指南 / 共识 / 规范 / 路径，复用文献母版 65 字段并在详情页完整展示 | 数据管理 · 方案库 |
+| `protocol` | 方案 | 指南 / 共识 / 规范 / 路径，复用文献母版 54 个有效字段，在编辑页完整展示并编辑 | 数据管理 · 方案库 |
 
 资源管理的类型下拉、上传队列、批量设置、建池表类型均支持以上三种类型。
 
@@ -442,7 +442,7 @@ location.reload();
 | 任务领取 | `src/views/annotator/ClaimTasksView.vue` |
 | 用户账号 | `src/views/admin/UsersView.vue` |
 | 文献库（基本信息） | `src/views/admin/LiteratureLibrary.vue` |
-| 方案库（完整字段详情） | `src/views/admin/ProtocolLibrary.vue` |
+| 方案库（完整字段编辑） | `src/views/admin/ProtocolLibrary.vue` |
 | 记录展示状态 | `src/data/dorMock.js` / `src/data/protocolMock.js` |
 
 ---

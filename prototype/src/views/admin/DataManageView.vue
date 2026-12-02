@@ -13,6 +13,7 @@
         embedded
         :initial-record-id="recordId"
         @cancel="handleEditorCancel"
+        @saved="handleEditorSaved"
       />
       <CaseLibrary
         v-else
