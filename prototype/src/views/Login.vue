@@ -4,8 +4,8 @@
       <div class="brand">
         <div class="brand-mark"></div>
         <div>
-          <h1>TCM-DOR 知识图谱原型</h1>
-          <p>卵巢储备功能减退（DOR）文献、病案与方案数据平台</p>
+          <h1>TCM-FAS</h1>
+          <p>Traditional Chinese Medicine -Fertility And Sterility 文献、病案与方案数据平台</p>
         </div>
       </div>
 

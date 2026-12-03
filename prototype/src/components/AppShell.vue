@@ -4,8 +4,8 @@
       <div class="brand">
         <div class="brand-mark"></div>
         <div v-if="!isCollapsed" class="brand-text">
-          <strong>TCM-DOR</strong>
-          <span>知识图谱原型</span>
+          <strong>TCM-FAS</strong>
+          <span>Traditional Chinese Medicine -Fertility And Sterility</span>
         </div>
         <button
           class="btn-collapse"
