@@ -1,6 +1,6 @@
-// AUTO-GENERATED from requirements/文献库母版（精简后）.xlsx
-// 文献库 65 列 / 病案库 41 列。
-// 字段名、描述、必填标记与下拉选项均直接来自 Excel，请勿手工修改。
+// 文献库字段由 requirements/文献库母版（精简后）.xlsx 生成，共 65 列。
+// 病案库按原型定义的 20 个具体字段维护，不使用 Excel 病案 sheet。
+// 文献 / 方案的字段名、描述、必填与下拉选项请勿手工修改。
 
 export const LIT_GROUPS = [
   {
@@ -509,315 +509,129 @@ export const LIT_GROUPS = [
   }
 ];
 
+// 病案字段按原型定义（20 个具体字段），不使用 Excel 病案 sheet
 export const CASE_GROUPS = [
   {
-    "label": "患者基本资料",
+    "label": "病案字段",
     "fields": [
       {
-        "key": "case_1",
+        "key": "age",
         "label": "年龄",
         "desc": "岁",
-        "required": true
+        "required": false
       },
       {
-        "key": "case_2",
+        "key": "bmi",
         "label": "BMI",
         "desc": "kg/m²",
         "required": false
       },
       {
-        "key": "case_3",
-        "label": "不孕年限",
-        "desc": "年",
-        "required": true
-      },
-      {
-        "key": "case_4",
-        "label": "不孕类型",
-        "desc": "下拉：原发/继发",
-        "required": true,
-        "options": [
-          "原发性不孕",
-          "继发性不孕",
-          "未明确"
-        ]
-      },
-      {
-        "key": "case_5",
-        "label": "既往妊娠史",
-        "desc": "次数/结局",
+        "key": "menstruation",
+        "label": "月经情况",
+        "desc": "周期、经量、经期",
         "required": false
       },
       {
-        "key": "case_6",
-        "label": "既往治疗史",
-        "desc": "中/西医治疗史",
+        "key": "infertility",
+        "label": "不孕情况",
+        "desc": "年限、原发/继发",
         "required": false
       },
       {
-        "key": "case_7",
-        "label": "既往卵巢手术/放化疗史",
-        "desc": "有/无+详情",
+        "key": "lifestyle",
+        "label": "生活习惯",
+        "desc": "作息、饮食、运动等",
         "required": false
       },
       {
-        "key": "case_8",
-        "label": "家族史",
-        "desc": "卵巢早衰/月经不调家族史",
+        "key": "present_symptoms",
+        "label": "刻下症",
+        "desc": "当前主要症状",
         "required": false
       },
       {
-        "key": "case_9",
-        "label": "合并其他不孕因素",
-        "desc": "男方/输卵管等",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "DOR相关指标",
-    "fields": [
-      {
-        "key": "case_10",
-        "label": "AMH",
-        "desc": "ng/mL",
-        "required": true
-      },
-      {
-        "key": "case_11",
-        "label": "FSH",
-        "desc": "IU/L",
-        "required": true
-      },
-      {
-        "key": "case_12",
-        "label": "LH",
-        "desc": "IU/L",
+        "key": "medical_history",
+        "label": "既往病史",
+        "desc": "既往病史与治疗史",
         "required": false
       },
       {
-        "key": "case_13",
-        "label": "E2",
-        "desc": "pg/mL",
+        "key": "lab_tests",
+        "label": "生化检查",
+        "desc": "AMH、FSH、LH、E2、AFC 等",
         "required": false
       },
       {
-        "key": "case_14",
-        "label": "AFC",
-        "desc": "个",
-        "required": true
-      },
-      {
-        "key": "case_15",
-        "label": "月经周期",
-        "desc": "天",
-        "required": true
-      },
-      {
-        "key": "case_16",
-        "label": "激素检测时相",
-        "desc": "基础值/周期第X天",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "中医四诊资料",
-    "fields": [
-      {
-        "key": "case_17",
-        "label": "主诉症状",
-        "desc": "描述",
-        "required": true
-      },
-      {
-        "key": "case_18",
-        "label": "舌象",
-        "desc": "舌质/舌苔",
-        "required": true
-      },
-      {
-        "key": "case_19",
-        "label": "脉象",
-        "desc": "脉象描述",
-        "required": true
-      },
-      {
-        "key": "case_20",
-        "label": "月经特征",
-        "desc": "量/色/质/周期",
-        "required": true
-      },
-      {
-        "key": "case_21",
-        "label": "情志睡眠",
-        "desc": "描述",
+        "key": "ultrasound",
+        "label": "超声检查",
+        "desc": "卵巢、子宫超声",
         "required": false
       },
       {
-        "key": "case_22",
-        "label": "兼症",
-        "desc": "腰酸/畏寒/头晕等",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "临床证型分布",
-    "fields": [
-      {
-        "key": "case_23",
-        "label": "证型名称",
-        "desc": "下拉选择",
-        "required": true,
-        "options": [
-          "肾虚证",
-          "肝肾阴虚证",
-          "脾肾阳虚证",
-          "肝郁气滞证",
-          "血瘀证",
-          "气血两虚证",
-          "痰湿证",
-          "肾虚肝郁证",
-          "肾虚血瘀证",
-          "复合证型",
-          "其他"
-        ]
-      },
-      {
-        "key": "case_24",
-        "label": "诊断依据",
-        "desc": "描述",
-        "required": true
-      },
-      {
-        "key": "case_25",
-        "label": "治则治法",
-        "desc": "描述",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "治疗方案",
-    "fields": [
-      {
-        "key": "case_26",
-        "label": "中医",
-        "desc": "方药/针灸+剂量/穴位",
-        "required": true
-      },
-      {
-        "key": "case_27",
-        "label": "中医治疗时机",
-        "desc": "阶段（见下拉）",
+        "key": "followup",
+        "label": "复诊情况",
+        "desc": "复诊与随访记录",
         "required": false
       },
       {
-        "key": "case_28",
-        "label": "西医",
-        "desc": "药物/促排方案",
-        "required": true
+        "key": "western_diagnosis",
+        "label": "西医病名诊断",
+        "desc": "西医病名",
+        "required": false
       },
       {
-        "key": "case_29",
+        "key": "tcm_diagnosis",
+        "label": "中医证候诊断",
+        "desc": "中医证候",
+        "required": false
+      },
+      {
+        "key": "treatment_principle",
+        "label": "治法",
+        "desc": "治法",
+        "required": false
+      },
+      {
+        "key": "prescription",
+        "label": "方剂",
+        "desc": "方剂及组成",
+        "required": false
+      },
+      {
+        "key": "acupoints",
+        "label": "针刺选穴",
+        "desc": "针刺选穴",
+        "required": false
+      },
+      {
+        "key": "assisted_reproduction",
         "label": "辅助生殖技术",
-        "desc": "IVF/ICSI等",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "治疗时序信息",
-    "fields": [
-      {
-        "key": "case_30",
-        "label": "治疗阶段",
-        "desc": "下拉：孕前调理/促排前/促排期/取卵前后/移植前后/黄体支持期",
-        "required": true,
-        "options": [
-          "孕前调理",
-          "促排前",
-          "促排期",
-          "取卵前后",
-          "移植前后",
-          "黄体支持期"
-        ]
-      },
-      {
-        "key": "case_31",
-        "label": "治疗周期数",
-        "desc": "个周期",
-        "required": true
-      }
-    ]
-  },
-  {
-    "label": "临床结局",
-    "fields": [
-      {
-        "key": "case_32",
-        "label": "月经改善",
-        "desc": "周期天数/经量前后对比",
-        "required": true
-      },
-      {
-        "key": "case_33",
-        "label": "症状改善",
-        "desc": "描述",
+        "desc": "IVF/ICSI 等",
         "required": false
       },
       {
-        "key": "case_34",
-        "label": "激素改善",
-        "desc": "AMH/FSH/E2前后值",
-        "required": true
-      },
-      {
-        "key": "case_35",
-        "label": "AFC变化",
-        "desc": "前后值",
-        "required": true
-      },
-      {
-        "key": "case_36",
-        "label": "妊娠结局",
-        "desc": "生化/临床/持续妊娠",
-        "required": true
-      },
-      {
-        "key": "case_37",
-        "label": "流产结局",
-        "desc": "有/无",
+        "key": "western_medicine",
+        "label": "西药",
+        "desc": "西药及剂量",
         "required": false
       },
       {
-        "key": "case_38",
-        "label": "活产结局",
-        "desc": "有/无",
-        "required": true
+        "key": "efficacy",
+        "label": "疗效评价",
+        "desc": "疗效评价",
+        "required": false
       },
       {
-        "key": "case_39",
-        "label": "随访时长",
-        "desc": "月",
-        "required": false
-      }
-    ]
-  },
-  {
-    "label": "安全性结局",
-    "fields": [
-      {
-        "key": "case_40",
+        "key": "adverse_reactions",
         "label": "不良反应",
-        "desc": "描述",
+        "desc": "不良反应",
         "required": false
       },
       {
-        "key": "case_41",
-        "label": "异常实验室指标",
-        "desc": "描述",
+        "key": "commentary",
+        "label": "按语/评价说明",
+        "desc": "按语 / 评价说明",
         "required": false
       }
     ]

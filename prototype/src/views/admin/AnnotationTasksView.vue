@@ -324,7 +324,7 @@
           </div>
 
 
-          <section class="rv-source" :style="sourceWidth ? { width: sourceWidth + '%' } : {}">
+          <section class="rv-source" :style="sourceWidth !== null ? { width: sourceWidth + 'px' } : {}">
             <div class="rv-pane-head">原文</div>
             <div class="rv-source-body">
               <p v-if="currentOriginal" class="rv-source-title">{{ currentOriginal.title }}</p>
@@ -1007,10 +1007,10 @@ const REVIEW_TASKS = ref([
         status: "pending",
         diffs: [
           diff("年龄", "38", "38"),
-          diff("AMH", "0.42 ng/mL", "0.51 ng/mL"),
-          diff("证型", "肝肾阴虚证", "肝肾阴虚证"),
-          diff("中医治疗", "左归丸加减：熟地黄24g、山药12g…", "左归丸加减：熟地黄24g、山药12g、龟甲胶10g…"),
-          diff("妊娠结局", "未妊娠（移植2枚胚胎未着床）", "未妊娠（移植2枚胚胎未着床，HCG<5）"),
+          diff("生化检查", "0.42 ng/mL", "0.51 ng/mL"),
+          diff("中医证候诊断", "肝肾阴虚证", "肝肾阴虚证"),
+          diff("方剂", "左归丸加减：熟地黄24g、山药12g…", "左归丸加减：熟地黄24g、山药12g、龟甲胶10g…"),
+          diff("疗效评价", "未妊娠（移植2枚胚胎未着床）", "未妊娠（移植2枚胚胎未着床，HCG<5）"),
         ],
       },
       {
@@ -1020,10 +1020,10 @@ const REVIEW_TASKS = ref([
         status: "pending",
         diffs: [
           diff("年龄", "40", "40"),
-          diff("AMH", "0.35 ng/mL", "0.46 ng/mL"),
-          diff("证型", "脾肾阳虚证", "脾肾阳虚证"),
-          diff("中医治疗", "右归丸合理中汤加减", "右归丸合理中汤加减（加鹿角胶10g）"),
-          diff("妊娠结局", "临床妊娠（单胎胎心）", "临床妊娠（单胎胎心）"),
+          diff("生化检查", "0.35 ng/mL", "0.46 ng/mL"),
+          diff("中医证候诊断", "脾肾阳虚证", "脾肾阳虚证"),
+          diff("方剂", "右归丸合理中汤加减", "右归丸合理中汤加减（加鹿角胶10g）"),
+          diff("疗效评价", "临床妊娠（单胎胎心）", "临床妊娠（单胎胎心）"),
         ],
       },
       {
@@ -1033,9 +1033,9 @@ const REVIEW_TASKS = ref([
         status: "pending",
         diffs: [
           diff("年龄", "36", "36"),
-          diff("AMH", "0.55 ng/mL", "0.55 ng/mL"),
-          diff("证型", "肾虚血瘀证", "气滞血瘀证"),
-          diff("中医治疗", "归肾丸合桃红四物汤加减", "归肾丸合桃红四物汤加减（加三棱9g、莪术9g）"),
+          diff("生化检查", "0.55 ng/mL", "0.55 ng/mL"),
+          diff("中医证候诊断", "肾虚血瘀证", "气滞血瘀证"),
+          diff("方剂", "归肾丸合桃红四物汤加减", "归肾丸合桃红四物汤加减（加三棱9g、莪术9g）"),
         ],
       },
       {
@@ -1045,10 +1045,10 @@ const REVIEW_TASKS = ref([
         status: "pending",
         diffs: [
           diff("年龄", "29", "29"),
-          diff("AMH", "0.92 ng/mL", "0.92 ng/mL"),
-          diff("证型", "痰湿证", "痰湿证"),
-          diff("中医治疗", "苍附导痰汤加减", "苍附导痰汤加减（加薏苡仁30g）"),
-          diff("妊娠结局", "临床妊娠（促排后自然受孕）", "临床妊娠（停经45天见胎心）"),
+          diff("生化检查", "0.92 ng/mL", "0.92 ng/mL"),
+          diff("中医证候诊断", "痰湿证", "痰湿证"),
+          diff("方剂", "苍附导痰汤加减", "苍附导痰汤加减（加薏苡仁30g）"),
+          diff("疗效评价", "临床妊娠（促排后自然受孕）", "临床妊娠（停经45天见胎心）"),
         ],
       },
       {
@@ -1058,9 +1058,9 @@ const REVIEW_TASKS = ref([
         status: "approved",
         diffs: [
           diff("年龄", "34", "34"),
-          diff("AMH", "0.68 ng/mL", "0.68 ng/mL"),
-          diff("证型", "肾虚证", "肾虚证"),
-          diff("妊娠结局", "临床妊娠（移植后28天见孕囊及胎心）", "临床妊娠（移植后28天见宫内孕囊及胎心）"),
+          diff("生化检查", "0.68 ng/mL", "0.68 ng/mL"),
+          diff("中医证候诊断", "肾虚证", "肾虚证"),
+          diff("疗效评价", "临床妊娠（移植后28天见孕囊及胎心）", "临床妊娠（移植后28天见宫内孕囊及胎心）"),
         ],
       },
     ],
@@ -1212,6 +1212,12 @@ const EXTRA_REVIEW_META = [
 const REVIEW_PREFIX = { case: "CASE", literature: "LIT", protocol: "PROTO" };
 
 EXTRA_REVIEW_META.forEach((meta, i) => {
+  const isCaseTask = meta.tableType === "case";
+  const labLabel = isCaseTask ? "生化检查" : "AMH";
+  const tcmLabel = isCaseTask ? "中医证候诊断" : "证型";
+  const outcomeLabel = isCaseTask ? "疗效评价" : "临床妊娠率";
+  const secondLabLabel = isCaseTask ? "生化检查" : "FSH";
+
   REVIEW_TASKS.value.push({
     ...meta,
     total: 6 + i,
@@ -1226,9 +1232,9 @@ EXTRA_REVIEW_META.forEach((meta, i) => {
             : `DOR ${["RCT", "队列", "横断面"][i % 3]} · 样本 ${40 + i * 12}`,
         status: "pending",
         diffs: [
-          diff("AMH", `${(0.4 + i * 0.03).toFixed(2)} ng/mL`, `${(0.5 + i * 0.03).toFixed(2)} ng/mL`),
-          diff("证型", ["肾虚证", "肝肾阴虚证", "痰湿证"][i % 3], ["肾虚证", "肝肾阴虚证", "痰湿证"][i % 3]),
-          diff("临床妊娠率", `${(18 + i * 2)}%`, `${(22 + i * 2)}%`),
+          diff(labLabel, `${(0.4 + i * 0.03).toFixed(2)} ng/mL`, `${(0.5 + i * 0.03).toFixed(2)} ng/mL`),
+          diff(tcmLabel, ["肾虚证", "肝肾阴虚证", "痰湿证"][i % 3], ["肾虚证", "肝肾阴虚证", "痰湿证"][i % 3]),
+          diff(outcomeLabel, `${(18 + i * 2)}%`, `${(22 + i * 2)}%`),
         ],
       },
       {
@@ -1242,8 +1248,8 @@ EXTRA_REVIEW_META.forEach((meta, i) => {
               : "疗效指标补录",
         status: "pending",
         diffs: [
-          diff("FSH", `${(12 + i).toFixed(1)} IU/L`, `${(10 + i).toFixed(1)} IU/L`),
-          diff("证型", "肾虚证", "肾虚证"),
+          diff(secondLabLabel, `${(12 + i).toFixed(1)} IU/L`, `${(10 + i).toFixed(1)} IU/L`),
+          diff(tcmLabel, "肾虚证", "肾虚证"),
         ],
       },
     ],
@@ -1309,19 +1315,40 @@ watch(leftCollapsed, () => {
 });
 const sourceResizing = ref(false);
 const reviewBodyRef = ref(null);
+let reviewResizeStartX = 0;
+let reviewResizeStartWidth = 0;
 
-function startSourceResize() {
+function startSourceResize(e) {
+  const source = reviewBodyRef.value?.querySelector(".rv-source");
+  if (!source) return;
   sourceResizing.value = true;
+  reviewResizeStartX = e.clientX;
+  reviewResizeStartWidth = source.getBoundingClientRect().width;
   window.addEventListener("pointermove", onSourceResize);
   window.addEventListener("pointerup", stopSourceResize);
 }
 
 function onSourceResize(e) {
   if (!sourceResizing.value || !reviewBodyRef.value) return;
-  const rect = reviewBodyRef.value.getBoundingClientRect();
-  if (!rect.width) return;
-  const pct = ((e.clientX - rect.left) / rect.width) * 100;
-  sourceWidth.value = Math.min(75, Math.max(25, pct));
+  const body = reviewBodyRef.value;
+  const style = getComputedStyle(body);
+  const contentWidth =
+    body.clientWidth -
+    parseFloat(style.paddingLeft || 0) -
+    parseFloat(style.paddingRight || 0);
+  const list = body.querySelector(".rv-list, .rv-list-rail");
+  const splitter = body.querySelector(".rv-splitter");
+  const listWidth = list ? list.getBoundingClientRect().width : 0;
+  const splitterWidth = splitter ? splitter.getBoundingClientRect().width : 7;
+  const gap = parseFloat(style.gap || style.columnGap || 0) || 0;
+  const formMinWidth = 320;
+  const minWidth = 240;
+  const maxWidth = Math.max(
+    minWidth,
+    contentWidth - listWidth - splitterWidth - gap * 3 - formMinWidth,
+  );
+  const width = reviewResizeStartWidth + (e.clientX - reviewResizeStartX);
+  sourceWidth.value = Math.min(maxWidth, Math.max(minWidth, width));
 }
 
 function stopSourceResize() {

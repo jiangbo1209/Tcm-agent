@@ -35,7 +35,7 @@
         </div>
 
         <div class="filter-group">
-          <h3>证型名称</h3>
+          <h3>中医证候</h3>
           <label v-for="opt in syndromeOptions" :key="opt.value" class="filter-option">
             <input
               type="checkbox"
@@ -102,7 +102,7 @@
                 <div class="result-meta">
                   <span>{{ item.subtitle }}</span>
                   <span v-if="item.tagA">{{ tagALabel(item.kind) }}：{{ item.tagA }}</span>
-                  <span v-if="item.tagB">证型名称：{{ item.tagB }}</span>
+                  <span v-if="item.tagB">{{ tagBLabel(item.kind) }}：{{ item.tagB }}</span>
                   <span class="meta-muted">更新于 {{ item.updatedAt }}</span>
                 </div>
                 <p class="hit-line">
@@ -181,9 +181,9 @@ const filters = reactive({ studyType: "", syndrome: "", year: "" });
 const detail = ref(null);
 
 const KIND_META = {
-  lit: { label: "文献", cls: "badge-teal", tagA: "研究类型" },
-  case: { label: "病案", cls: "badge-warn", tagA: "不孕类型" },
-  protocol: { label: "方案", cls: "badge-protocol", tagA: "研究类型" },
+  lit: { label: "文献", cls: "badge-teal", tagA: "研究类型", tagB: "证型名称" },
+  case: { label: "病案", cls: "badge-warn", tagA: "不孕情况", tagB: "中医证候诊断" },
+  protocol: { label: "方案", cls: "badge-protocol", tagA: "研究类型", tagB: "证型名称" },
 };
 function kindLabel(kind) {
   return KIND_META[kind]?.label || kind;
@@ -193,6 +193,9 @@ function kindBadge(kind) {
 }
 function tagALabel(kind) {
   return KIND_META[kind]?.tagA || "类型";
+}
+function tagBLabel(kind) {
+  return KIND_META[kind]?.tagB || "中医证候";
 }
 
 function buildRecords() {
@@ -214,9 +217,9 @@ function buildRecords() {
     id: r.id,
     kind: "case",
     title: `病案 ${r.id}`,
-    subtitle: `${r.values.case_1 || "—"} 岁 · ${r.values.case_23 || "未分型"}`,
-    tagA: r.values.case_4 || "",
-    tagB: r.values.case_23 || "",
+    subtitle: `${r.values.age || "—"} 岁 · ${r.values.tcm_diagnosis || "未分型"}`,
+    tagA: r.values.infertility || "",
+    tagB: r.values.tcm_diagnosis || "",
     updatedAt: r.updated_at || "—",
     values: r.values,
   }));

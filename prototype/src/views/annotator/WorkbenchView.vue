@@ -144,7 +144,7 @@
                   {{ currentItem.status }}
                 </span>
                 <span class="group-hint">
-                  {{ currentKind === "lit" ? "仅展示文献基本信息" : "按母版前 2 组渲染" }}
+                  {{ currentKind === "lit" ? "仅展示文献基本信息" : currentKind === "case" ? "展示病案字段" : "按母版前 2 组渲染" }}
                 </span>
               </div>
             </header>
@@ -374,9 +374,9 @@ const FONT_OPTIONS = [
 ];
 
 const CASE_KEY_FIELDS = [
-  { key: "case_1", label: "年龄", unit: "岁" },
-  { key: "case_10", label: "AMH", unit: "ng/mL" },
-  { key: "case_23", label: "证型", unit: "" },
+  { key: "age", label: "年龄", unit: "岁" },
+  { key: "bmi", label: "BMI", unit: "" },
+  { key: "tcm_diagnosis", label: "中医证候诊断", unit: "" },
 ];
 
 const LONG_KEYS = [
@@ -384,16 +384,20 @@ const LONG_KEYS = [
   "lit_9",
   "lit_13",
   "lit_14",
-  "case_5",
-  "case_6",
-  "case_7",
-  "case_17",
-  "case_20",
-  "case_24",
-  "case_26",
-  "case_28",
-  "case_32",
-  "case_34",
+  "menstruation",
+  "infertility",
+  "present_symptoms",
+  "medical_history",
+  "lab_tests",
+  "ultrasound",
+  "followup",
+  "treatment_principle",
+  "prescription",
+  "acupoints",
+  "assisted_reproduction",
+  "western_medicine",
+  "efficacy",
+  "commentary",
 ];
 
 const TITLES = {

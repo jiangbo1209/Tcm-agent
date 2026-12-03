@@ -138,7 +138,7 @@
           </div>
 
 
-          <section class="editor-pane editor-source" :style="sourceWidth ? { width: sourceWidth + '%' } : {}">
+          <section class="editor-pane editor-source" :style="sourceWidth !== null ? { width: sourceWidth + 'px' } : {}">
             <div class="pane-head">
               <span class="pane-label">原文</span>
               <span v-if="original" class="pane-hint">{{ original.source }}</span>
@@ -369,19 +369,40 @@ watch(listCollapsed, () => {
 });
 const resizing = ref(false);
 const editorBodyRef = ref(null);
+let resizeStartX = 0;
+let resizeStartWidth = 0;
 
-function startResize() {
+function startResize(e) {
+  const source = editorBodyRef.value?.querySelector(".editor-source");
+  if (!source) return;
   resizing.value = true;
+  resizeStartX = e.clientX;
+  resizeStartWidth = source.getBoundingClientRect().width;
   window.addEventListener("pointermove", onResizeMove);
   window.addEventListener("pointerup", stopResize);
 }
 
 function onResizeMove(e) {
   if (!resizing.value || !editorBodyRef.value) return;
-  const rect = editorBodyRef.value.getBoundingClientRect();
-  if (!rect.width) return;
-  const pct = ((e.clientX - rect.left) / rect.width) * 100;
-  sourceWidth.value = Math.min(80, Math.max(20, pct));
+  const body = editorBodyRef.value;
+  const style = getComputedStyle(body);
+  const contentWidth =
+    body.clientWidth -
+    parseFloat(style.paddingLeft || 0) -
+    parseFloat(style.paddingRight || 0);
+  const list = body.querySelector(".editor-list, .editor-list-rail");
+  const splitter = body.querySelector(".editor-splitter");
+  const listWidth = list ? list.getBoundingClientRect().width : 0;
+  const splitterWidth = splitter ? splitter.getBoundingClientRect().width : 7;
+  const gap = parseFloat(style.gap || style.columnGap || 0) || 0;
+  const fieldsMinWidth = 320;
+  const minWidth = 240;
+  const maxWidth = Math.max(
+    minWidth,
+    contentWidth - listWidth - splitterWidth - gap * 3 - fieldsMinWidth,
+  );
+  const width = resizeStartWidth + (e.clientX - resizeStartX);
+  sourceWidth.value = Math.min(maxWidth, Math.max(minWidth, width));
 }
 
 function stopResize() {

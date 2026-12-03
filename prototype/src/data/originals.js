@@ -221,14 +221,17 @@ export function resolveOriginal(doc) {
     source: "本地抽取原文（原型生成）",
     title: `病案 ${doc.id}`,
     body:
-      `主诉：未避孕未孕 ${v.case_3 || "—"} 年。\n` +
-      `现病史：月经周期 ${v.case_15 || "—"} 天，经量中等。\n` +
-      `辅助检查：AMH ${v.case_10 || "—"} ng/mL，FSH ${v.case_11 || "—"} IU/L，AFC ${v.case_14 || "—"} 个。\n` +
-      `中医诊断：不孕症（${v.case_23 || "—"}）。\n` +
-      `西医诊断：卵巢储备功能减退。\n` +
-      `治法：${v.case_25 || "—"}。\n` +
-      `方药：${v.case_26 || "—"}。\n` +
-      `西医方案：${v.case_28 || "—"}。\n` +
-      `临床结局：${v.case_36 || "—"}。`,
+      `刻下症：${v.present_symptoms || "—"}。\n` +
+      `月经情况：${v.menstruation || "—"}。\n` +
+      `不孕情况：${v.infertility || "—"}。\n` +
+      `生化检查：${v.lab_tests || "—"}。\n` +
+      `超声检查：${v.ultrasound || "—"}。\n` +
+      `中医证候诊断：${v.tcm_diagnosis || "—"}。\n` +
+      `西医病名诊断：${v.western_diagnosis || "—"}。\n` +
+      `治法：${v.treatment_principle || "—"}。\n` +
+      `方剂：${v.prescription || "—"}。\n` +
+      `西药：${v.western_medicine || "—"}。\n` +
+      `疗效评价：${v.efficacy || "—"}。\n` +
+      `复诊情况：${v.followup || "—"}。`,
   };
 }

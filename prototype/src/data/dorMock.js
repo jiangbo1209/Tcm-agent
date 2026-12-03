@@ -276,7 +276,7 @@ export const LIT_RECORDS = [
   },
 ];
 
-export const CASE_RECORDS = [
+const RAW_CASE_RECORDS = [
   {
     id: "CASE-001",
     status: "extracted",
@@ -607,7 +607,7 @@ const CASE_EXTRAS = [
   ["31", "21.7", "0.83", "11.3", "6", "痰湿证", "苍附导痰汤加减", "来曲唑促排", "孕前调理", "临床妊娠"],
 ];
 CASE_EXTRAS.forEach((row, i) => {
-  CASE_RECORDS.push({
+  RAW_CASE_RECORDS.push({
     id: `CASE-${String(i + 7).padStart(3, "0")}`,
     status: ["extracted", "review", "failed"][i % 3],
     confidence: Number((0.93 - i * 0.03).toFixed(2)),
@@ -619,3 +619,69 @@ CASE_EXTRAS.forEach((row, i) => {
     },
   });
 });
+
+/* 病案字段按新原型定义转换：保留原有 mock 内容，映射到 20 个具体字段 */
+function convertCaseValues(v) {
+  const clean = (values) =>
+    values
+      .filter((value) => value !== undefined && value !== null && String(value).trim() !== "" && String(value).trim() !== "—");
+  const labTests = clean([
+    v.case_10 ? `AMH ${v.case_10} ng/mL` : "",
+    v.case_11 ? `FSH ${v.case_11} IU/L` : "",
+    v.case_12 ? `LH ${v.case_12} IU/L` : "",
+    v.case_13 ? `E2 ${v.case_13} pg/mL` : "",
+    v.case_14 ? `AFC ${v.case_14} 个` : "",
+  ]).join("；");
+  const menstruation = v.case_20 || (v.case_15 ? `周期 ${v.case_15} 天` : "");
+  const medicalHistory = clean([
+    v.case_5,
+    v.case_6,
+    v.case_7,
+    v.case_8,
+    v.case_9,
+  ]).join("；");
+  const followup = clean([
+    v.case_39 ? `随访 ${v.case_39} 个月` : "",
+    v.case_36,
+  ]).join("；");
+  const efficacy = clean([
+    v.case_32,
+    v.case_33,
+    v.case_34,
+    v.case_36,
+    v.case_38,
+  ]).join("；");
+
+  return {
+    age: v.case_1 || "",
+    bmi: v.case_2 || "",
+    menstruation,
+    infertility: clean([
+      v.case_3 ? `${v.case_3} 年` : "",
+      v.case_4,
+    ]).join(" · "),
+    lifestyle: "作息规律，饮食清淡",
+    present_symptoms: v.case_17 || "",
+    medical_history: medicalHistory,
+    lab_tests: labTests,
+    ultrasound: v.case_14 ? `卵巢储备偏低，AFC ${v.case_14} 个` : "",
+    followup,
+    western_diagnosis: "卵巢储备功能减退（DOR）",
+    tcm_diagnosis: v.case_23 || "",
+    treatment_principle: v.case_25 || "",
+    prescription: v.case_26 || "",
+    acupoints: /针刺|艾灸|穴位|耳穴|埋线/.test(v.case_26 || "")
+      ? "关元、肾俞、三阴交"
+      : "",
+    assisted_reproduction: v.case_29 || "",
+    western_medicine: v.case_28 || "",
+    efficacy,
+    adverse_reactions: v.case_40 || "",
+    commentary: v.case_41 || "",
+  };
+}
+
+export const CASE_RECORDS = RAW_CASE_RECORDS.map((record) => ({
+  ...record,
+  values: convertCaseValues(record.values),
+}));

@@ -34,10 +34,10 @@ const ERROR_POOL = {
     { code: "LOW_CONFIDENCE", field: "lit_19", message: "字段置信度低于阈值 0.60" },
   ],
   case: [
-    { code: "REQUIRED_MISSING", field: "case_3", message: "必填字段「不孕年限」缺失" },
-    { code: "ENUM_MISMATCH", field: "case_23", message: "证型存在同义候选（肾虚 / 肾虚证），需人工归一" },
-    { code: "UNIT_UNKNOWN", field: "case_10", message: "AMH 单位无法识别（缺单位）" },
-    { code: "LOW_CONFIDENCE", field: "case_26", message: "字段置信度低于阈值 0.60" },
+    { code: "REQUIRED_MISSING", field: "infertility", message: "必填字段「不孕情况」缺失" },
+    { code: "ENUM_MISMATCH", field: "tcm_diagnosis", message: "中医证候诊断存在同义候选（肾虚 / 肾虚证），需人工归一" },
+    { code: "UNIT_UNKNOWN", field: "lab_tests", message: "生化检查单位无法识别（缺单位）" },
+    { code: "LOW_CONFIDENCE", field: "prescription", message: "字段置信度低于阈值 0.60" },
   ],
 };
 

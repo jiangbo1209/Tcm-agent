@@ -6,23 +6,23 @@
           v-model="searchQuery"
           type="text"
           class="search-input"
-          placeholder="搜索主诉症状、证型名称或编号..."
+          placeholder="搜索病案内容或编号..."
         />
         <button v-if="searchQuery" class="btn-clear" @click="searchQuery = ''">清除</button>
       </div>
       <div class="filters">
         <div class="filter-group">
-          <label>证型名称</label>
-          <select v-model="filterSyndrome" class="filter-select">
+          <label>中医证候诊断</label>
+          <select v-model="filterTcm" class="filter-select">
             <option value="">全部</option>
-            <option v-for="opt in syndromeOptions" :key="opt" :value="opt">{{ opt }}</option>
+            <option v-for="opt in tcmOptions" :key="opt" :value="opt">{{ opt }}</option>
           </select>
         </div>
         <div class="filter-group">
-          <label>治疗阶段</label>
-          <select v-model="filterStage" class="filter-select">
+          <label>西医病名诊断</label>
+          <select v-model="filterWestern" class="filter-select">
             <option value="">全部</option>
-            <option v-for="opt in stageOptions" :key="opt" :value="opt">{{ opt }}</option>
+            <option v-for="opt in westernOptions" :key="opt" :value="opt">{{ opt }}</option>
           </select>
         </div>
         <div class="filter-group">
@@ -42,12 +42,11 @@
           <tr>
             <th class="col-id">ID</th>
             <th class="col-num">年龄</th>
-            <th class="col-num">AMH</th>
-            <th class="col-num">FSH</th>
-            <th class="col-num">AFC</th>
-            <th class="col-syndrome">证型名称</th>
-            <th class="col-plan">中医</th>
-            <th class="col-plan">西医</th>
+            <th class="col-num">BMI</th>
+            <th class="col-plan">月经情况</th>
+            <th class="col-plan">不孕情况</th>
+            <th class="col-syndrome">中医证候诊断</th>
+            <th class="col-plan">疗效评价</th>
             <th class="col-conf">置信度</th>
             <th class="col-status">状态</th>
             <th class="col-actions">操作</th>
@@ -56,16 +55,15 @@
         <tbody>
           <tr v-for="record in pagedList" :key="record.id" class="row-clickable" @click="openEditor(record)">
             <td class="cell-id">{{ record.id }}</td>
-            <td class="cell-num">{{ record.values.case_1 || "—" }}</td>
-            <td class="cell-num">{{ record.values.case_10 || "—" }}</td>
-            <td class="cell-num">{{ record.values.case_11 || "—" }}</td>
-            <td class="cell-num">{{ record.values.case_14 || "—" }}</td>
+            <td class="cell-num">{{ record.values.age || "—" }}</td>
+            <td class="cell-num">{{ record.values.bmi || "—" }}</td>
+            <td class="cell-plan" :title="record.values.menstruation">{{ record.values.menstruation || "—" }}</td>
+            <td class="cell-plan" :title="record.values.infertility">{{ record.values.infertility || "—" }}</td>
             <td>
-              <span v-if="record.values.case_23" class="badge badge-syndrome">{{ record.values.case_23 }}</span>
+              <span v-if="record.values.tcm_diagnosis" class="badge badge-syndrome">{{ record.values.tcm_diagnosis }}</span>
               <span v-else class="text-muted">—</span>
             </td>
-            <td class="cell-plan" :title="record.values.case_26">{{ record.values.case_26 || "—" }}</td>
-            <td class="cell-plan" :title="record.values.case_28">{{ record.values.case_28 || "—" }}</td>
+            <td class="cell-plan" :title="record.values.efficacy">{{ record.values.efficacy || "—" }}</td>
             <td>
               <span class="conf" :class="confClass(record.confidence)">{{ formatPct(record.confidence) }}</span>
             </td>
@@ -77,7 +75,7 @@
             </td>
           </tr>
           <tr v-if="filteredRecords.length === 0">
-            <td colspan="11" class="empty-row">暂无病案记录</td>
+            <td colspan="10" class="empty-row">暂无病案记录</td>
           </tr>
         </tbody>
       </table>
@@ -152,7 +150,7 @@
           </div>
 
 
-          <section class="editor-pane editor-source" :style="sourceWidth ? { width: sourceWidth + '%' } : {}">
+          <section class="editor-pane editor-source" :style="sourceWidth !== null ? { width: sourceWidth + 'px' } : {}">
             <div class="pane-head">
               <span class="pane-label">原文</span>
               <span v-if="original" class="pane-hint">{{ original.source }}</span>
@@ -255,31 +253,52 @@ const emit = defineEmits(["cancel", "saved"]);
 
 const fields = flattenGroups(CASE_GROUPS);
 
-function optionsOf(key) {
-  const field = fields.find((f) => f.key === key);
-  return field?.options || [];
-}
-
-const syndromeOptions = optionsOf("case_23");
-const stageOptions = optionsOf("case_30");
-
 const records = ref(
   CASE_RECORDS.map((r) => ({ ...r, values: { ...r.values } }))
 );
 
 const searchQuery = ref("");
-const filterSyndrome = ref("");
-const filterStage = ref("");
+const filterTcm = ref("");
+const filterWestern = ref("");
 const filterStatus = ref("");
+
+const uniqueValues = (key) =>
+  [...new Set(records.value.map((r) => r.values[key]).filter(Boolean))].sort((a, b) =>
+    String(a).localeCompare(String(b), "zh-CN"),
+  );
+
+const tcmOptions = computed(() => uniqueValues("tcm_diagnosis"));
+const westernOptions = computed(() => uniqueValues("western_diagnosis"));
 
 const filteredRecords = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
   return records.value.filter((r) => {
-    if (filterSyndrome.value && r.values.case_23 !== filterSyndrome.value) return false;
-    if (filterStage.value && r.values.case_30 !== filterStage.value) return false;
+    if (filterTcm.value && r.values.tcm_diagnosis !== filterTcm.value) return false;
+    if (filterWestern.value && r.values.western_diagnosis !== filterWestern.value) return false;
     if (filterStatus.value && r.status !== filterStatus.value) return false;
     if (!q) return true;
-    const haystack = [r.id, r.values.case_17, r.values.case_23, r.values.case_26, r.values.case_28]
+    const haystack = [
+      r.id,
+      r.values.age,
+      r.values.bmi,
+      r.values.menstruation,
+      r.values.infertility,
+      r.values.present_symptoms,
+      r.values.medical_history,
+      r.values.lab_tests,
+      r.values.ultrasound,
+      r.values.followup,
+      r.values.western_diagnosis,
+      r.values.tcm_diagnosis,
+      r.values.treatment_principle,
+      r.values.prescription,
+      r.values.acupoints,
+      r.values.assisted_reproduction,
+      r.values.western_medicine,
+      r.values.efficacy,
+      r.values.adverse_reactions,
+      r.values.commentary,
+    ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
@@ -300,7 +319,7 @@ const pagedList = computed(() => {
   return filteredRecords.value.slice(start, start + pageSize.value);
 });
 
-watch([filterSyndrome, filterStage, filterStatus, pageSize], () => {
+watch([filterTcm, filterWestern, filterStatus, pageSize], () => {
   page.value = 1;
 });
 
@@ -329,7 +348,7 @@ function confClass(value) {
 function isMultiline(field) {
   const desc = field.desc || "";
   if (field.label.length > 9) return true;
-  return /描述|简述|药名|方剂|穴位|主症|主诉|诊断|治则|组成|操作|方案|标准|依据|指标|不良|评估|原则|排除|纳入|剂量|频次|阈值|阶段|积/.test(desc);
+  return /描述|简述|病史|月经|不孕|生化|超声|复诊|方剂|选穴|治法|辅助生殖|西药|疗效|不良|按语|评价|诊断|治则|组成|操作|方案|标准|依据|指标|评估|原则|排除|纳入|剂量|频次|阈值|阶段|积/.test(desc);
 }
 
 /* ───────── 提示 toast ───────── */
@@ -383,19 +402,40 @@ watch(listCollapsed, () => {
 });
 const resizing = ref(false);
 const editorBodyRef = ref(null);
+let resizeStartX = 0;
+let resizeStartWidth = 0;
 
-function startResize() {
+function startResize(e) {
+  const source = editorBodyRef.value?.querySelector(".editor-source");
+  if (!source) return;
   resizing.value = true;
+  resizeStartX = e.clientX;
+  resizeStartWidth = source.getBoundingClientRect().width;
   window.addEventListener("pointermove", onResizeMove);
   window.addEventListener("pointerup", stopResize);
 }
 
 function onResizeMove(e) {
   if (!resizing.value || !editorBodyRef.value) return;
-  const rect = editorBodyRef.value.getBoundingClientRect();
-  if (!rect.width) return;
-  const pct = ((e.clientX - rect.left) / rect.width) * 100;
-  sourceWidth.value = Math.min(80, Math.max(20, pct));
+  const body = editorBodyRef.value;
+  const style = getComputedStyle(body);
+  const contentWidth =
+    body.clientWidth -
+    parseFloat(style.paddingLeft || 0) -
+    parseFloat(style.paddingRight || 0);
+  const list = body.querySelector(".editor-list, .editor-list-rail");
+  const splitter = body.querySelector(".editor-splitter");
+  const listWidth = list ? list.getBoundingClientRect().width : 0;
+  const splitterWidth = splitter ? splitter.getBoundingClientRect().width : 7;
+  const gap = parseFloat(style.gap || style.columnGap || 0) || 0;
+  const fieldsMinWidth = 320;
+  const minWidth = 240;
+  const maxWidth = Math.max(
+    minWidth,
+    contentWidth - listWidth - splitterWidth - gap * 3 - fieldsMinWidth,
+  );
+  const width = resizeStartWidth + (e.clientX - resizeStartX);
+  sourceWidth.value = Math.min(maxWidth, Math.max(minWidth, width));
 }
 
 function stopResize() {
@@ -486,14 +526,14 @@ onBeforeUnmount(() => {
 .col-id { width: 96px; }
 .col-num { width: 70px; }
 .col-syndrome { width: 110px; }
-.col-plan { min-width: 220px; }
+.col-plan { min-width: 160px; }
 .col-conf { width: 80px; }
 .col-status { width: 90px; }
 .col-actions { width: 76px; }
 
 .cell-id { color: #888; font-size: 12px; white-space: nowrap; }
 .cell-num { white-space: nowrap; }
-.cell-plan { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #555; }
+.cell-plan { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #555; }
 .cell-actions { white-space: nowrap; }
 .text-muted { color: #bbb; }
 .empty-row { text-align: center; color: #999; padding: 48px 12px !important; }
