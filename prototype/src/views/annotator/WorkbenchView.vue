@@ -144,7 +144,7 @@
                   {{ currentItem.status }}
                 </span>
                 <span class="group-hint">
-                  {{ currentKind === "lit" ? "仅展示文献基本信息" : currentKind === "case" ? "展示病案字段" : "按母版前 2 组渲染" }}
+                  {{ currentKind === "lit" ? "仅展示文献基本信息" : currentKind === "case" ? "展示病案字段" : "展示方案完整字段" }}
                 </span>
               </div>
             </header>
@@ -624,7 +624,9 @@ const visibleGroups = computed(() => {
         ? PROTOCOL_GROUPS
         : LIT_BASIC_GROUPS;
   const flat = flattenGroups(groups);
-  return groups.slice(0, 2).map((group) => ({
+  const visible =
+    currentKind.value === "protocol" ? groups : groups.slice(0, 2);
+  return visible.map((group) => ({
     label: group.label,
     fields: flat.filter((field) => field.group === group.label),
   }));
