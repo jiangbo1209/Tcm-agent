@@ -40,5 +40,8 @@ migrate-deploy.sh
 backup-database.sh
 
 backups/
-# 甲方需求原文（Excel/PDF，仅本地保留）
-requirements/
+# 仅跟踪原型使用的研究文献 PDF
+/requirements/*
+!/requirements/不同研究类型文献/
+/requirements/不同研究类型文献/*
+!/requirements/不同研究类型文献/*.pdf

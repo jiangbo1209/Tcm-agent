@@ -101,7 +101,7 @@
                 </div>
                 <div class="result-meta">
                   <span>{{ item.subtitle }}</span>
-                  <span v-if="item.tagA">{{ tagALabel(item.kind) }}：{{ item.tagA }}</span>
+                  <span v-if="item.tagA">{{ item.citation ? "研究类型" : tagALabel(item.kind) }}：{{ item.tagA }}</span>
                   <span v-if="item.tagB">{{ tagBLabel(item.kind) }}：{{ item.tagB }}</span>
                   <span class="meta-muted">更新于 {{ item.updatedAt }}</span>
                 </div>
@@ -140,6 +140,11 @@
         </header>
         <div class="drawer-body">
           <h2 class="drawer-title">{{ detail.title }}</h2>
+          <section v-if="detail.summary" class="drawer-group">
+            <h3>研究要点 · 待复核</h3>
+            <p>{{ detail.summary }}</p>
+            <small>{{ detail.source }} · {{ detail.file }}</small>
+          </section>
           <div v-for="group in detailGroups" :key="group.label" class="drawer-group">
             <h3>{{ group.label }}</h3>
             <dl>
@@ -162,15 +167,15 @@ import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import { LIT_RECORDS, CASE_RECORDS } from "../../data/dorMock";
 import { PROTOCOL_RECORDS } from "../../data/protocolMock";
 import {
-  LIT_BASIC_GROUPS,
+  LIT_GROUPS,
   CASE_GROUPS,
   PROTOCOL_GROUPS,
   flattenGroups,
 } from "../../constants/dorFields";
 
-const LIT_BASIC_KEYS = new Set(flattenGroups(LIT_BASIC_GROUPS).map((f) => f.key));
+
 const FIELD_LABELS = Object.fromEntries(
-  [...flattenGroups(LIT_BASIC_GROUPS), ...flattenGroups(CASE_GROUPS), ...flattenGroups(PROTOCOL_GROUPS)]
+  [...flattenGroups(LIT_GROUPS), ...flattenGroups(CASE_GROUPS), ...flattenGroups(PROTOCOL_GROUPS)]
     .map((f) => [f.key, f.label]),
 );
 
@@ -208,20 +213,25 @@ function buildRecords() {
     tagA: r.values.lit_4 || "",
     tagB: r.values.lit_15 || "",
     updatedAt: r.updated_at || "—",
-    values: Object.fromEntries(
-      Object.entries(r.values).filter(([key]) => LIT_BASIC_KEYS.has(key)),
-    ),
+    values: r.values,
+    summary: r.summary,
+    source: r.source,
+    file: r.file,
   }));
   const cs = CASE_RECORDS.map((r) => ({
     key: `case-${r.id}`,
     id: r.id,
     kind: "case",
-    title: `病案 ${r.id}`,
+    citation: r.citation,
+    title: r.citation?.lit_1 || `病案 ${r.id}`,
     subtitle: `${r.values.age || "—"} 岁 · ${r.values.tcm_diagnosis || "未分型"}`,
-    tagA: r.values.infertility || "",
+    tagA: r.citation?.lit_4 || r.values.infertility || "",
     tagB: r.values.tcm_diagnosis || "",
     updatedAt: r.updated_at || "—",
     values: r.values,
+    summary: r.summary,
+    source: r.source,
+    file: r.file,
   }));
   const protocols = PROTOCOL_RECORDS.map((r) => ({
     key: `protocol-${r.id}`,
@@ -233,6 +243,9 @@ function buildRecords() {
     tagB: r.values.lit_15 || "",
     updatedAt: r.updated_at || "—",
     values: r.values,
+    summary: r.summary,
+    source: r.source,
+    file: r.file,
   }));
   return [...lit, ...cs, ...protocols];
 }
@@ -240,7 +253,7 @@ function buildRecords() {
 const allRecords = buildRecords();
 
 function textOf(rec) {
-  return Object.values(rec.values)
+  return [rec.summary, rec.source, ...Object.values(rec.citation || {}), ...Object.values(rec.values)]
     .map((v) => (Array.isArray(v) ? v.join(" ") : String(v ?? "")))
     .join(" ")
     .toLowerCase();
@@ -261,7 +274,7 @@ const results = computed(() =>
     .filter((rec) => kinds.value.includes(rec.kind))
     .filter((rec) => !filters.studyType || rec.tagA === filters.studyType)
     .filter((rec) => !filters.syndrome || rec.tagB === filters.syndrome)
-    .filter((rec) => !filters.year || String(rec.values.lit_3 || "") === filters.year)
+    .filter((rec) => !filters.year || String(rec.citation?.lit_3 || rec.values.lit_3 || "") === filters.year)
     .map((rec) => {
       const words = keyword.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const hit = Object.entries(rec.values).find(([, v]) => {
@@ -272,7 +285,7 @@ const results = computed(() =>
         ...rec,
         hitText: hit
           ? `${FIELD_LABELS[hit[0]] || hit[0]}：${Array.isArray(hit[1]) ? hit[1].join("、") : hit[1]}`.slice(0, 90)
-          : "标题/编号匹配",
+          : rec.summary || "标题/编号匹配",
       };
     }),
 );
@@ -307,7 +320,7 @@ const syndromeOptions = computed(() => {
 const yearOptions = computed(() => {
   const map = new Map();
   for (const rec of filterBase.value) {
-    const y = rec.values.lit_3;
+    const y = rec.citation?.lit_3 || rec.values.lit_3;
     if (!y) continue;
     map.set(String(y), (map.get(String(y)) || 0) + 1);
   }
@@ -331,11 +344,11 @@ const detailGroups = computed(() => {
       ? PROTOCOL_GROUPS
       : detail.value.kind === "case"
         ? CASE_GROUPS
-        : LIT_BASIC_GROUPS;
+        : LIT_GROUPS;
   return groups.map((group) => ({
     label: group.label,
     fields: flattenGroups([group]),
-  }));
+  })).filter(group => group.fields.some(f => detail.value.values[f.key]));
 });
 
 /* ── 详情抽屉拖动缩放 ── */

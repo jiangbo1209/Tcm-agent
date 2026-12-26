@@ -140,10 +140,11 @@
 
           <section class="editor-pane editor-source" :style="sourceWidth !== null ? { width: sourceWidth + 'px' } : {}">
             <div class="pane-head">
-              <span class="pane-label">原文</span>
+              <span class="pane-label">原文预览</span>
               <span v-if="original" class="pane-hint">{{ original.source }}</span>
             </div>
-            <div class="pane-scroll">
+            <PdfPreview v-if="original?.pdf" :document="original" :resizing="resizing" />
+            <div v-else class="pane-scroll">
               <template v-if="original">
                 <p class="source-title">{{ original.title }}</p>
                 <pre class="source-body">{{ original.body }}</pre>
@@ -162,7 +163,7 @@
           <section class="editor-pane editor-fields">
             <div class="pane-head">
               <span class="pane-label">文献基本信息</span>
-              <span class="pane-hint">{{ LIT_BASIC_FIELD_COUNT }} 字段 · 普通文献不做深层抽取</span>
+              <span class="pane-hint">{{ LIT_BASIC_FIELD_COUNT }} 字段 · 对照原文校验</span>
             </div>
             <div class="pane-scroll form-scroll">
               <p class="basic-note">
@@ -226,6 +227,7 @@
 </template>
 
 <script setup>
+import PdfPreview from "../../components/PdfPreview.vue";
 import { ref, computed, onMounted, onBeforeUnmount , watch} from "vue";
 import {
   LIT_BASIC_GROUPS,
@@ -431,7 +433,7 @@ function nowText() {
 function handleSave() {
   const target = records.value.find((r) => r.id === editingRecord.value?.id);
   if (target) {
-    target.values = { ...editValues.value };
+    target.values = { ...target.values, ...editValues.value };
     target.updated_at = nowText();
   }
   showToast("已保存");

@@ -1,3 +1,5 @@
+import { pdfRecords } from "./pdfRecords";
+
 // 方案库 mock 数据（指南 / 共识 / 规范 / 路径）
 // 复用文献母版的 lit_* 字段键，便于在详情页完整展示抽取字段。
 
@@ -74,6 +76,7 @@ function protocol(id, status, confidence, updatedAt, values) {
 }
 
 export const PROTOCOL_RECORDS = [
+  ...pdfRecords("protocol"),
   protocol("PROTO-001", "extracted", 0.96, "2025-03-21 09:30", {
     lit_1: "卵巢储备功能减退中西医结合诊疗指南（2025 版）",
     lit_2: "中华中医药学会妇科分会",

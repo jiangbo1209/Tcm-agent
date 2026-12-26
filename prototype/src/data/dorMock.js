@@ -1,3 +1,5 @@
+import { pdfRecords } from "./pdfRecords";
+
 // DOR（卵巢储备功能减退不孕症）知识库管理端 mock 数据
 // 字段 key 与 src/constants/dorFields.js 中的 LIT_GROUPS / CASE_GROUPS 一一对应
 
@@ -7,7 +9,10 @@ export const DOR_STATUS_META = {
   failed: { label: "失败", cls: "badge-failed" },
 };
 
-export const LIT_RECORDS = [
+export const LIT_RECORDS = pdfRecords("lit");
+
+// 与模拟问答绑定，不能把示例回答的引用指向真实论文。
+export const CHAT_DEMO_RECORDS = [
   {
     id: "LIT-001",
     status: "extracted",
@@ -681,7 +686,10 @@ function convertCaseValues(v) {
   };
 }
 
-export const CASE_RECORDS = RAW_CASE_RECORDS.map((record) => ({
-  ...record,
-  values: convertCaseValues(record.values),
-}));
+export const CASE_RECORDS = [
+  ...pdfRecords("case"),
+  ...RAW_CASE_RECORDS.map((record) => ({
+    ...record,
+    values: convertCaseValues(record.values),
+  })),
+];

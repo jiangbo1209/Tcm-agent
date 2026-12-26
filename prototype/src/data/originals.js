@@ -3,7 +3,33 @@
 
 import { protocolOriginal } from "./protocolMock";
 
+import literature from "./literature.json";
+import { CASE_GROUPS, LIT_GROUPS } from "../constants/dorFields";
+
+const pdfFiles = import.meta.glob("../../../requirements/不同研究类型文献/*.pdf", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+const studyFields = [...LIT_GROUPS.slice(1), ...CASE_GROUPS].flatMap(group => group.fields);
 export const ORIGINALS = {
+  ...Object.fromEntries(literature.map(({ id, kind, citation, source, summary, values, file }) => [
+    id, {
+      kind: { lit: "文献", case: "病案", protocol: "方案" }[kind],
+      pdf: pdfFiles[`../../../requirements/不同研究类型文献/${file}`],
+      source,
+      title: citation?.lit_1 || values.lit_1,
+      body: [
+        "研究要点（据原文整理，待复核）",
+        summary,
+        "",
+        ...studyFields.filter(f => values[f.key]).map(f => f.label + "：" + values[f.key]),
+        "",
+        "来源文件：" + file,
+      ].join("\n"),
+    },
+  ])),
   "LIT-001": {
     kind: "文献",
     source: "CNKI · 中医杂志 2022",

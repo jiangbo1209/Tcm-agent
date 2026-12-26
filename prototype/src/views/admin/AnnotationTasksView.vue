@@ -326,7 +326,8 @@
 
           <section class="rv-source" :style="sourceWidth !== null ? { width: sourceWidth + 'px' } : {}">
             <div class="rv-pane-head">原文</div>
-            <div class="rv-source-body">
+            <PdfPreview v-if="currentOriginal?.pdf" :document="currentOriginal" :resizing="sourceResizing" />
+            <div v-else class="rv-source-body">
               <p v-if="currentOriginal" class="rv-source-title">{{ currentOriginal.title }}</p>
               <pre class="rv-source-text">{{ currentOriginal?.body || "暂无原文" }}</pre>
             </div>
@@ -425,7 +426,7 @@
                 </td>
                 <td>{{ doc.id }} · {{ doc.name }}</td>
                 <td>{{ kindLabel(doc.kind) }}</td>
-                <td>{{ Math.round(doc.confidence * 100) }}%</td>
+                <td>{{ confidenceLabel(doc.confidence) }}</td>
               </tr>
               <tr v-if="assignCandidates.length === 0">
                 <td colspan="4" class="empty-row">该池暂无可指派对象</td>
@@ -581,6 +582,7 @@
 </template>
 
 <script setup>
+import PdfPreview from "../../components/PdfPreview.vue";
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { annotationStore } from "../../stores/annotation";
@@ -739,6 +741,7 @@ const filteredPoolDocs = computed(() => {
       const haystack = `${doc.id} ${doc.name} ${values}`.toLowerCase();
       if (!haystack.includes(query)) return false;
     }
+    if (poolForm.confidence && doc.confidence == null) return false;
     const confidence = Number(doc.confidence || 0);
     if (poolForm.confidence === "high" && confidence < 0.85) return false;
     if (poolForm.confidence === "mid" && (confidence < 0.65 || confidence >= 0.85)) {

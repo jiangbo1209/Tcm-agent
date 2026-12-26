@@ -93,10 +93,10 @@
 
 <script setup>
 import { computed, nextTick, ref, watch } from "vue";
-import { LIT_RECORDS } from "../../data/dorMock";
+import { CHAT_DEMO_RECORDS } from "../../data/dorMock";
 import { chatStore, cloneMessages } from "../../stores/chat";
 
-const LIT_BY_ID = new Map(LIT_RECORDS.map((record) => [record.id, record]));
+const LIT_BY_ID = new Map(CHAT_DEMO_RECORDS.map((record) => [record.id, record]));
 
 function nowTime() {
   const d = new Date();

@@ -93,7 +93,7 @@
           <header class="original-head">
             <div class="original-title">
               <span class="original-tag">原文</span>
-              <div class="font-switch" role="group" aria-label="正文字号">
+              <div v-if="!currentOriginal?.pdf" class="font-switch" role="group" aria-label="正文字号">
                 <button
                   v-for="option in FONT_OPTIONS"
                   :key="option.value"
@@ -107,7 +107,8 @@
             </div>
           </header>
 
-          <template v-if="currentOriginal">
+          <PdfPreview v-if="currentOriginal?.pdf" :document="currentOriginal" :resizing="sourceResizing" />
+          <template v-else-if="currentOriginal">
             <div class="original-meta">
               <span class="original-source">{{ currentOriginal.source }}</span>
               <h3 class="original-name" :title="currentOriginal.title">
@@ -343,6 +344,7 @@
 </template>
 
 <script setup>
+import PdfPreview from "../../components/PdfPreview.vue";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {

@@ -143,7 +143,8 @@
               <span class="pane-label">原文</span>
               <span v-if="original" class="pane-hint">{{ original.source }}</span>
             </div>
-            <div class="pane-scroll">
+            <PdfPreview v-if="original?.pdf" :document="original" :resizing="resizing" />
+            <div v-else class="pane-scroll">
               <template v-if="original">
                 <p class="source-title">{{ original.title }}</p>
                 <pre class="source-body">{{ original.body }}</pre>
@@ -226,13 +227,15 @@
 </template>
 
 <script setup>
+import PdfPreview from "../../components/PdfPreview.vue";
 import { ref, computed, onMounted, onBeforeUnmount , watch} from "vue";
 import {
   PROTOCOL_GROUPS,
   PROTOCOL_FIELD_COUNT,
   flattenGroups,
 } from "../../constants/dorFields";
-import { PROTOCOL_RECORDS, protocolOriginal } from "../../data/protocolMock";
+import { resolveOriginal } from "../../data/originals";
+import { PROTOCOL_RECORDS } from "../../data/protocolMock";
 import { DOR_STATUS_META } from "../../data/dorMock";
 
 const props = defineProps({
@@ -334,7 +337,7 @@ const editingRecord = ref(null);
 const editValues = ref({});
 
 const original = computed(() =>
-  editingRecord.value ? protocolOriginal(editingRecord.value) : null
+  editingRecord.value ? resolveOriginal({ ...editingRecord.value, kind: "protocol" }) : null
 );
 
 function prevRecord() {

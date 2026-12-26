@@ -41,22 +41,22 @@ const ERROR_POOL = {
   ],
 };
 
-function buildDoc(record, index) {
-  const kind = record.id.startsWith("LIT")
+function buildDoc(record) {
+  const kind = record.kind ?? (record.id.startsWith("LIT")
     ? "lit"
     : record.id.startsWith("PROTO")
       ? "protocol"
-      : "case";
+      : "case");
   const title =
     kind === "lit" || kind === "protocol"
       ? record.values.lit_1
-      : `病案 ${record.id}`;
+      : record.citation?.lit_1 || `病案 ${record.id}`;
   return {
     id: record.id,
     name: title || record.id,
     kind,
     state: "pending",
-    confidence: Number(record.confidence ?? 0.9),
+    confidence: record.confidence ?? null,
     values: { ...record.values },
     errors: [],
     version: 1,
@@ -89,7 +89,15 @@ const STATE_PLAN = [
   "pending",
 ];
 
-baseDocs.forEach((doc, i) => {
+// 旧演示状态表的前六个位置为已替换的模拟文献。
+let demoIndex = 6;
+baseDocs.forEach((doc) => {
+  if (doc.id.includes("-PDF-")) {
+    doc.state = "review";
+    doc.history = [{ at: doc.uploadedAt, action: "导入文献摘编", by: "系统" }];
+    return;
+  }
+  const i = demoIndex++;
   const state = STATE_PLAN[i] || "pending";
   doc.state = state;
   const pool = ERROR_POOL[doc.kind] || ERROR_POOL.lit;

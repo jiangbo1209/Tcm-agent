@@ -155,7 +155,8 @@
               <span class="pane-label">原文</span>
               <span v-if="original" class="pane-hint">{{ original.source }}</span>
             </div>
-            <div class="pane-scroll">
+            <PdfPreview v-if="original?.pdf" :document="original" :resizing="resizing" />
+            <div v-else class="pane-scroll">
               <template v-if="original">
                 <p class="source-title">{{ original.title }}</p>
                 <pre class="source-body">{{ original.body }}</pre>
@@ -235,6 +236,7 @@
 </template>
 
 <script setup>
+import PdfPreview from "../../components/PdfPreview.vue";
 import { ref, computed, onMounted, onBeforeUnmount , watch} from "vue";
 import {
   CASE_GROUPS,
@@ -279,6 +281,7 @@ const filteredRecords = computed(() => {
     if (!q) return true;
     const haystack = [
       r.id,
+      ...Object.values(r.citation || {}),
       r.values.age,
       r.values.bmi,
       r.values.menstruation,
