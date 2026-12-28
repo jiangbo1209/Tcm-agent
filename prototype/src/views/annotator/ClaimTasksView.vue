@@ -72,7 +72,7 @@
               <td>{{ t.docIds.length }}</td>
               <td><span class="badge" :class="statusCls(t.status)">{{ statusLabel(t.status) }}</span></td>
               <td class="mono">{{ t.createdAt }}</td>
-              <td><button class="btn-sm teal" type="button" @click="goWorkbench">去标注</button></td>
+              <td><button class="btn-sm teal" type="button" @click="goWorkbench(t)">去标注</button></td>
             </tr>
             <tr v-if="myTasks.length === 0">
               <td colspan="6" class="empty-row">暂无已领取任务</td>
@@ -163,8 +163,11 @@ function statusCls(status) {
   if (status === "submitted") return "badge-warn";
   return "badge-muted";
 }
-function goWorkbench() {
-  router.push("/annotate/workbench");
+function goWorkbench(task) {
+  router.push({
+    path: "/annotate/workbench",
+    query: task.status === "rework" ? { tab: "rework" } : { task: task.id },
+  });
 }
 </script>
 

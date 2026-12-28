@@ -31,10 +31,10 @@
               </span>
             </div>
             <div class="task-card-meta">
-              <span class="task-count">{{ task.docIds.length }} 条</span>
+              <span class="task-count">{{ kindLabel(task.kind) }} · {{ task.docIds.length }} 篇</span>
               <span class="pending-chip">已处理 {{ taskProcessed(task) }} / {{ task.docIds.length }}</span>
             </div>
-            <p class="task-time">截止 {{ task.deadline }}</p>
+            <p class="task-time">{{ task.deadline ? "截止 " + task.deadline : "领取于 " + task.createdAt }}</p>
           </article>
         </div>
 
@@ -56,37 +56,39 @@
         v-if="selectedTask"
         ref="workLayoutRef"
         class="work-layout"
-        :class="{ 'list-collapsed': workListCollapsed }"
+        :class="{ 'list-collapsed': workListCollapsed, resizing: sourceResizing }"
       >
-        <aside v-if="!workListCollapsed" class="task-list card" :style="{ borderColor: activeTaskColor }">
-          <div class="list-head">
-            <span>任务条目</span>
-            <div class="list-head-right">
-              <span class="list-count">{{ activeItems.length }} 条</span>
-              <button class="list-toggle" type="button" title="收起条目列表" @click="setListCollapsed(true)">«</button>
-            </div>
-          </div>
-          <div class="list-body">
-            <button
-              v-for="item in activeItems"
-              :key="item.id"
-              class="task-item"
-              :class="{ active: item.id === currentId }"
-              @click="selectItem(item.id)"
-            >
-              <div class="task-item-top">
-                <span class="task-no">{{ item.id }}</span>
-                <span class="badge" :class="STATUS_META[item.status]">{{ item.status }}</span>
+        <div class="list-slot">
+          <aside v-if="!workListCollapsed" class="task-list card" :style="{ borderColor: activeTaskColor }">
+            <div class="list-head">
+              <span>任务条目</span>
+              <div class="list-head-right">
+                <span class="list-count">{{ activeItems.length }} 条</span>
+                <button class="list-toggle" type="button" title="收起条目列表" @click="setListCollapsed(true)">«</button>
               </div>
-              <div class="task-title" :title="item.title">{{ item.title }}</div>
-            </button>
-          </div>
-        </aside>
+            </div>
+            <div class="list-body">
+              <button
+                v-for="item in activeItems"
+                :key="item.id"
+                class="task-item"
+                :class="{ active: item.id === currentId }"
+                @click="selectItem(item.id)"
+              >
+                <div class="task-item-top">
+                  <span class="task-no">{{ item.id }}</span>
+                  <span class="badge" :class="STATUS_META[item.status]">{{ item.status }}</span>
+                </div>
+                <div class="task-title" :title="item.title">{{ item.title }}</div>
+              </button>
+            </div>
+          </aside>
 
-        <div v-else class="work-list-rail" :style="{ borderColor: activeTaskColor }">
-          <button type="button" title="展开条目列表" @click="setListCollapsed(false)">»</button>
-          <button type="button" title="上一条" @click="prevItem">‹</button>
-          <button type="button" title="下一条" @click="nextItem">›</button>
+          <div v-else class="work-list-rail" :style="{ borderColor: activeTaskColor }">
+            <button type="button" title="展开条目列表" @click="setListCollapsed(false)">»</button>
+            <button type="button" title="上一条" @click="prevItem">‹</button>
+            <button type="button" title="下一条" @click="nextItem">›</button>
+          </div>
         </div>
 
         <section class="original-panel card" :style="sourceWidth ? { width: sourceWidth + 'px' } : {}">
@@ -198,7 +200,7 @@
                       :id="field.key"
                       v-model="form[field.key]"
                       class="field-control field-textarea"
-                      rows="3"
+                      :rows="Math.max(3, Math.ceil((currentDoc.values[field.key]?.length || 0) / 22))"
                       :placeholder="field.desc"
                     ></textarea>
                     <input
@@ -218,8 +220,8 @@
               <div class="footer-actions">
                 <button class="btn-sm" @click="markNoChange">标记无需修改</button>
                 <button class="btn-sm teal" @click="stashCurrent">暂存本条</button>
-                <button class="btn-primary" @click="openSubmit">提交整批</button>
               </div>
+              <button class="btn-sm submit-batch" @click="openSubmit">提交整批</button>
             </footer>
           </template>
 
@@ -278,7 +280,7 @@
     <div v-else class="records card">
       <div class="records-head">
         <h2>我的标注记录</h2>
-        <span>近 30 天提交的文献 / 病案标注与复核意见</span>
+        <span>已提交的文献、病案与方案及复核状态</span>
       </div>
       <div class="table-wrap">
         <table class="pool-table">
@@ -402,81 +404,17 @@ const LONG_KEYS = [
   "commentary",
 ];
 
-const TITLES = {
-  sys: "补肾填精法治疗卵巢储备功能减退的系统评价",
-  rct: "左归丸联合西药治疗 DOR 的随机对照试验",
-  needle: "针药结合治疗肾虚肝郁型 DOR 的临床观察",
-  cohort: "温肾健脾法干预脾肾阳虚型 DOR 的队列研究",
-  dea: "电针联合 DHEA 对卵巢储备功能减退的疗效分析",
-  meta: "中西医结合治疗 DOR 的系统评价与 Meta 分析",
-};
-
-const records = [
-  {
-    id: "LIT-2026-098",
-    kind: "文献",
-    title: TITLES.sys,
-    status: "已通过",
-    submittedAt: "2026-11-20 16:42",
-    review: "抽取完整，结局指标已核对，通过。",
-  },
-  {
-    id: "CASE-2026-198",
-    kind: "病案",
-    title: "病案 · 37 岁 · 继发性不孕 3 年（肾虚肝郁证）",
-    status: "已通过",
-    submittedAt: "2026-11-19 14:05",
-    review: "四诊信息与证型判定一致。",
-  },
-  {
-    id: "LIT-2026-096",
-    kind: "文献",
-    title: TITLES.rct,
-    status: "需修改",
-    submittedAt: "2026-11-19 10:18",
-    review: "AMH 单位疑似录入错误，请对照原文后重新提交。",
-  },
-  {
-    id: "CASE-2026-196",
-    kind: "病案",
-    title: "病案 · 32 岁 · 原发性不孕 2 年（痰湿证）",
-    status: "已提交",
-    submittedAt: "2026-11-18 17:31",
-    review: "",
-  },
-  {
-    id: "LIT-2026-095",
-    kind: "文献",
-    title: TITLES.needle,
-    status: "已通过",
-    submittedAt: "2026-11-18 15:07",
-    review: "穴位与疗程字段复核无误。",
-  },
-  {
-    id: "CASE-2026-194",
-    kind: "病案",
-    title: "病案 · 41 岁 · 继发性不孕 5 年（脾肾阳虚证）",
-    status: "需修改",
-    submittedAt: "2026-11-17 09:36",
-    review: "AFC 与超声描述不一致，请核对。",
-  },
-  {
-    id: "LIT-2026-092",
-    kind: "文献",
-    title: TITLES.meta,
-    status: "已提交",
-    submittedAt: "2026-11-16 17:55",
-    review: "",
-  },
-  {
-    id: "LIT-2026-090",
-    kind: "文献",
-    title: "DOR 患者中医体质分布与证型相关性分析",
-    status: "需修改",
-    submittedAt: "2026-11-15 11:23",
-    review: "研究类型与原文描述不符，建议改为横断面研究。",
-  },
-];
+const recordLabels = { submitted: "已提交", approved: "已通过", rework: "需修改" };
+const records = computed(() => annotationStore.tasks
+  .filter(task => recordLabels[task.status])
+  .flatMap(task => task.docIds.map(id => ({
+    id,
+    kind: kindLabel(task.kind),
+    title: etlStore.get(id)?.name || id,
+    status: recordLabels[task.status],
+    submittedAt: task.submittedAt || "—",
+    review: task.review || "",
+  }))));
 
 const route = useRoute();
 const WORKBENCH_TABS = ["tasks", "rework", "records"];
@@ -487,7 +425,7 @@ const activeTab = computed(() => {
 const activeTasks = computed(() =>
   annotationStore.tasks.filter((t) => ["assigned", "drafting"].includes(t.status)),
 );
-const selectedTaskId = ref("");
+const selectedTaskId = ref(String(route.query.task || ""));
 const selectedTask = computed(
   () => activeTasks.value.find((t) => t.id === selectedTaskId.value) || null,
 );
@@ -529,12 +467,13 @@ function syncTaskItems(task) {
     if (itemsById[id]) return;
     const doc = etlStore.get(id);
     if (!doc) return;
+    const draft = task.drafts?.[id];
     itemsById[id] = {
       id: doc.id,
       originalId: doc.id,
       title: doc.name,
-      status: "待标注",
-      values: { ...doc.values },
+      status: draft ? "已暂存" : "待标注",
+      values: { ...(draft ?? doc.values) },
     };
   });
 }
@@ -697,7 +636,7 @@ function selectItem(id) {
 function isLongField(field) {
   return (
     !field.options &&
-    (LONG_KEYS.includes(field.key) || field.desc.length > 14)
+    (LONG_KEYS.includes(field.key) || field.desc.length > 14 || currentDoc.value?.values[field.key]?.length > 16)
   );
 }
 
@@ -746,10 +685,9 @@ function goNext() {
 function markNoChange() {
   const item = currentItem.value;
   if (!item) return;
-  item.values = {};
   item.status = "已暂存";
   item.note = "无需修改";
-  annotationStore.markDrafting([item.id]);
+  annotationStore.stageItem(selectedTaskId.value, item);
   loadItem(item.id);
   showToast(`${item.id} 已标记为无需修改`);
   goNext();
@@ -760,32 +698,25 @@ function stashCurrent() {
   if (!item) return;
   item.values = { ...form.value };
   item.status = "已暂存";
-  annotationStore.markDrafting([item.id]);
+  annotationStore.stageItem(selectedTaskId.value, item);
   showToast(`${item.id} 已暂存到本地`);
   goNext();
 }
 
 function openSubmit() {
+  const remaining = selectedTask.value.docIds.length - stagedCount.value;
+  if (remaining) {
+    showToast(`还有 ${remaining} 篇待标注，请逐篇暂存或标记无需修改后提交整批`, "warn");
+    return;
+  }
   confirmOpen.value = true;
 }
 
 function confirmSubmit() {
   const staged = activeItems.value.filter((item) => item.status === "已暂存");
-  const submittedAt = "2026-11-24 16:40";
-  staged.forEach((item) => {
-    item.status = "已提交";
-    item.submittedAt = submittedAt;
-  });
-  if (staged.length) {
-    annotationStore.submitByDocs(staged.map((item) => item.id));
-  }
+  const submitted = annotationStore.submitByDocs(staged.map(item => item.id));
   confirmOpen.value = false;
-  showToast(
-    staged.length
-      ? `已提交本批 ${staged.length} 条标注`
-      : "暂无已暂存的标注，未执行提交",
-    staged.length ? "ok" : "warn",
-  );
+  if (submitted) showToast(`已提交本批 ${staged.length} 篇标注`, "ok");
 }
 </script>
 
@@ -876,7 +807,22 @@ function confirmSubmit() {
   gap: 12px;
   align-items: stretch;
 }
-.task-list { flex: 0 0 auto; width: calc((100% - 43px) * 0.2); min-width: 0; }
+.list-slot {
+  flex: none;
+  width: calc((100% - 43px) * 0.2);
+  overflow: hidden;
+}
+.list-collapsed .list-slot { width: 26px; }
+@media (prefers-reduced-motion: no-preference) {
+  .list-slot, .work-layout:not(.resizing) .original-panel {
+    transition: width 240ms cubic-bezier(.2, 0, .2, 1);
+  }
+  .list-slot > * { animation: list-enter 180ms ease-out; }
+}
+@keyframes list-enter {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 .original-panel { flex: 0 0 auto; width: calc((100% - 43px) * 0.4); min-width: 0; }
 .editor { flex: 1 1 0; min-width: 0; }
 .work-layout.list-collapsed .original-panel { width: calc((100% - 69px) * 0.6); }
@@ -908,8 +854,9 @@ function confirmSubmit() {
   font-size: 15px; line-height: 1; padding: 0 2px;
 }
 .list-toggle:hover { color: #00796b; }
-.work-layout.list-collapsed .work-list-rail { flex: 0 0 26px; }
+
 .work-list-rail {
+  width: 26px; height: 100%;
   display: flex; flex-direction: column; border: 1px solid var(--line);
   border-left-width: 3px;
   border-radius: 10px; background: #fafbfb; overflow: hidden;
@@ -1289,8 +1236,17 @@ function confirmSubmit() {
   resize: vertical;
 }
 
+.editor-footer .btn-sm { min-width: 94px; height: 28px; white-space: nowrap; }
+.editor-footer .submit-batch {
+  margin-left: auto;
+  color: #fff;
+  background: var(--teal);
+  border-color: var(--teal);
+}
+.editor-footer .submit-batch:hover { background: var(--teal-dark); }
 .editor-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -1478,12 +1434,18 @@ function confirmSubmit() {
   transform: translate(-50%, 8px);
 }
 
+@media (min-width: 1101px) and (max-width: 1260px) {
+  .editor-footer { padding-inline: 8px; gap: 6px; }
+  .editor-footer .btn-sm { min-width: 84px; padding-inline: 4px; }
+  .footer-actions { gap: 6px; }
+}
+
 @media (max-width: 1100px) {
   .workbench-fill .work-layout { flex: 0 0 auto; }
   .work-layout { flex-wrap: wrap; height: auto; min-height: 0; }
 
+  .list-slot { width: 100%; }
   .task-list {
-    flex: 1 1 100%;
     height: auto;
     max-height: 700px;
   }
@@ -1503,10 +1465,7 @@ function confirmSubmit() {
 
 
 
-  .editor-footer {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .editor-footer { padding: 10px; gap: 8px; }
 }
 
 /* ── 抽取校验 ── */

@@ -1,3 +1,4 @@
+import literature from "../data/literature.json";
 import { reactive } from "vue";
 import { etlStore } from "./etl";
 
@@ -9,92 +10,21 @@ import { etlStore } from "./etl";
 
 const now = () => new Date().toISOString().slice(0, 16).replace("T", " ");
 
-let seq = 9;
+const STORAGE_KEY = "tcm-dor-annotation-tasks-v4";
 
-const STORAGE_KEY = "tcm-dor-annotation-tasks-v2";
-
-const initialTasks = [
-  {
-    id: "AT-2026-001",
-    kind: "lit",
-    assignee: "demo_annotator",
-    status: "rework",
-    docIds: ["LIT-017"],
-    createdAt: "2026-11-23 09:20",
-    rejectedAt: "2026-11-24 10:12",
-    deadline: "2026-11-30",
-  },
-  {
-    id: "AT-2026-002",
-    kind: "lit",
+function initialTasks() {
+  const createdAt = now();
+  return ["lit", "case", "protocol"].map(kind => ({
+    id: `AT-PDF-${kind.toUpperCase()}`,
+    kind,
     assignee: "demo_annotator",
     status: "assigned",
-    docIds: ["LIT-020"],
-    createdAt: "2026-11-24 14:05",
+    docIds: literature.filter(row => row.kind === kind).map(row => row.id),
+    createdAt,
     rejectedAt: "",
-    deadline: "2026-12-01",
-  },
-  {
-    id: "AT-2026-003",
-    kind: "case",
-    assignee: "demo_annotator",
-    status: "assigned",
-    docIds: ["CASE-001", "CASE-002", "CASE-003"],
-    createdAt: "2026-11-24 15:30",
-    rejectedAt: "",
-    deadline: "2026-12-01",
-  },
-  {
-    id: "AT-2026-004",
-    kind: "case",
-    assignee: "demo_annotator",
-    status: "submitted",
-    docIds: ["CASE-004", "CASE-005", "CASE-006"],
-    createdAt: "2026-11-23 11:00",
-    rejectedAt: "",
-    deadline: "2026-11-29",
-  },
-  {
-    id: "AT-2026-005",
-    kind: "lit",
-    assignee: "demo_annotator",
-    status: "assigned",
-    docIds: ["LIT-018", "LIT-019"],
-    createdAt: "2026-11-24 16:10",
-    rejectedAt: "",
-    deadline: "2026-12-03",
-  },
-  {
-    id: "AT-2026-006",
-    kind: "case",
-    assignee: "demo_annotator",
-    status: "assigned",
-    docIds: ["CASE-007", "CASE-008"],
-    createdAt: "2026-11-24 16:25",
-    rejectedAt: "",
-    deadline: "2026-12-03",
-  },
-  {
-    id: "AT-2026-007",
-    kind: "case",
-    assignee: "demo_annotator",
-    status: "drafting",
-    docIds: ["CASE-009", "CASE-010", "CASE-011"],
-    createdAt: "2026-11-24 17:00",
-    rejectedAt: "",
-    deadline: "2026-12-04",
-  },
-  {
-    id: "AT-2026-008",
-    kind: "case",
-    assignee: "demo_annotator",
-    status: "assigned",
-    docIds: ["CASE-012"],
-    createdAt: "2026-11-25 09:15",
-    rejectedAt: "",
-    deadline: "2026-12-05",
-  },
-];
+    deadline: "",
+  }));
+}
 
 let restored = null;
 try {
@@ -103,11 +33,48 @@ try {
   restored = null;
 }
 
-const tasks = reactive(Array.isArray(restored) && restored.length ? restored : initialTasks);
+function migrateTasks() {
+  const groups = initialTasks();
+  let previous;
+  try {
+    previous = JSON.parse(localStorage.getItem("tcm-dor-annotation-tasks-v3"));
+  } catch {
+    return groups;
+  }
+  if (!Array.isArray(previous)) return groups;
+
+  const seedIds = new Set(literature.map(row => `AT-${row.id}`));
+  for (const group of groups) {
+    const entries = previous.filter(t => group.docIds.some(id => t.id === `AT-${id}`));
+    if (entries.length !== group.docIds.length) continue;
+    group.createdAt = entries[0].createdAt || group.createdAt;
+    if (entries.every(t => t.status === entries[0].status)) {
+      group.status = entries[0].status;
+      group.submittedAt = entries.map(t => t.submittedAt || "").sort().pop();
+      group.rejectedAt = entries.map(t => t.rejectedAt || "").sort().pop();
+    } else {
+      group.status = "drafting";
+    }
+  }
+  return [...groups, ...previous.filter(t => !seedIds.has(t.id))];
+}
+
+const tasks = reactive(Array.isArray(restored) ? restored : migrateTasks());
+let seq = 1 + Math.max(0, ...tasks.map(t => Number(t.id.match(/^AT-2026-(\d+)$/)?.[1] || 0)));
+
+// 只在切换到 PDF 任务集时重置这八篇，刷新时保留后续标注进度。
+if (!Array.isArray(restored)) {
+  const ids = tasks.filter(t => t.id.startsWith("AT-PDF-") && t.status !== "approved")
+    .flatMap(t => t.docIds).filter(id => etlStore.get(id)?.state !== "review");
+  if (ids.length) etlStore.backToReview(ids);
+  persist();
+}
 
 function persist() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    localStorage.removeItem("tcm-dor-annotation-tasks-v2");
+    localStorage.removeItem("tcm-dor-annotation-tasks-v3");
   } catch {
     /* ignore */
   }
@@ -160,14 +127,15 @@ export const annotationStore = {
     return task;
   },
 
-  /** 标注员提交：把包含这些文档的 assigned/drafting/rework 任务标记为 submitted */
+  /** 标注员提交：只提交所有条目均已处理的 assigned/drafting/rework 任务标记为 submitted */
   submitByDocs(docIds) {
     const set = new Set(docIds);
     let changed = 0;
     for (const t of tasks) {
       if (!["assigned", "drafting", "rework"].includes(t.status)) continue;
-      if (t.docIds.some((id) => set.has(id))) {
+      if (t.docIds.length && t.docIds.every((id) => set.has(id))) {
         t.status = "submitted";
+        t.submittedAt = now();
         changed += 1;
       }
     }
@@ -175,13 +143,12 @@ export const annotationStore = {
     return changed;
   },
 
-  markDrafting(docIds) {
-    const set = new Set(docIds);
-    for (const t of tasks) {
-      if (t.status === "assigned" && t.docIds.some((id) => set.has(id))) {
-        t.status = "drafting";
-      }
-    }
+  stageItem(taskId, item) {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task?.docIds.includes(item.id)) return;
+    task.drafts ??= {};
+    task.drafts[item.id] = { ...item.values };
+    task.status = "drafting";
     persist();
   },
 
@@ -205,6 +172,7 @@ export const annotationStore = {
     const t = tasks.find((x) => x.id === taskId);
     if (!t) return;
     t.status = "submitted";
+    t.submittedAt = now();
     persist();
   },
 

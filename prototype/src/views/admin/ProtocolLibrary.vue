@@ -196,7 +196,7 @@
                     <textarea
                       v-else-if="isMultiline(field)"
                       v-model="editValues[field.key]"
-                      rows="2"
+                      :rows="Math.max(2, Math.ceil((editingRecord.values[field.key]?.length || 0) / 22))"
                       class="field-control"
                       :placeholder="field.desc"
                       :title="field.desc"
@@ -317,6 +317,7 @@ function confClass(value) {
 
 function isMultiline(field) {
   const desc = field.desc || "";
+  if (editingRecord.value?.values[field.key]?.length > 16) return true;
   if (field.label.length > 9) return true;
   return /描述|简述|药名|方剂|穴位|主症|主诉|诊断|治则|组成|操作|方案|标准|依据|指标|不良|评估|原则|排除|纳入|剂量|频次|阈值/.test(desc);
 }
